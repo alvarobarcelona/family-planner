@@ -25,3 +25,19 @@ export function capitalizeFirst(text: string): string {
 export function formatDayTitle(d: Date): string {
   return capitalizeFirst(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }));
 }
+
+/** "YYYY-MM-DD" as local midnight (new Date(str) would read it as UTC). */
+export function parseDateStr(value: string): Date {
+  return new Date(`${value}T00:00:00`);
+}
+
+/** Same day of another month, or its last day when it is shorter (31 Jan + 1 = 28 Feb). */
+export function addMonths(d: Date, months: number): Date {
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + months + 1, 0).getDate();
+  return new Date(d.getFullYear(), d.getMonth() + months, Math.min(d.getDate(), lastDay));
+}
+
+/** Monday of that week */
+export function startOfWeek(d: Date): Date {
+  return addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
+}
