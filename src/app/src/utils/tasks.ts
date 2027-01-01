@@ -1,18 +1,26 @@
 import type { Task } from "../store/useTaskStore";
 import { addDays, parseDateStr, toLocalDateStr } from "./date";
 
-/** Pending first, then by time (tasks without time go before). */
-export function byPendingThenTime(a: Task, b: Task): number {
-  return (
-    Number(!!a.isCompleted) - Number(!!b.isCompleted) || (a.timeLabel ?? "").localeCompare(b.timeLabel ?? "")
-  );
+/**
+ * Pending first, then by time (tasks without time go before).
+ * Those in `completingIds` still count as pending, so they keep their place.
+ */
+export function byPendingThenTime(completingIds: ReadonlySet<string>) {
+  const isDone = (t: Task) => !!t.isCompleted && !completingIds.has(t.id);
+  return (a: Task, b: Task) =>
+    Number(isDone(a)) - Number(isDone(b)) || (a.timeLabel ?? "").localeCompare(b.timeLabel ?? "");
 }
 
 /**
  * Tasks by day (YYYY-MM-DD), in order, between `from` and `to` (both included).
  * An event of several days appears in each of them, also when it started before `from`.
  */
-export function groupByDay(tasks: Task[], from: string, to = "9999-12-31"): Map<string, Task[]> {
+export function groupByDay(
+  tasks: Task[],
+  completingIds: ReadonlySet<string>,
+  from: string,
+  to = "9999-12-31"
+): Map<string, Task[]> {
   const byDate = new Map<string, Task[]>();
 
   for (const task of tasks) {
@@ -27,6 +35,6 @@ export function groupByDay(tasks: Task[], from: string, to = "9999-12-31"): Map<
     }
   }
 
-  for (const list of byDate.values()) list.sort(byPendingThenTime);
+  for (const list of byDate.values()) list.sort(byPendingThenTime(completingIds));
   return new Map([...byDate].sort(([a], [b]) => a.localeCompare(b)));
 }

@@ -11,18 +11,21 @@ interface ShoppingItemRowProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onToggle: () => void;
+  /** Just marked as bought: plays the animation before moving */
+  isCompleting: boolean;
   onQuantity: (quantity: number) => void;
   onDelete: () => void;
 }
 
 /** One line per product; tapping it shows the quantity and the delete button. */
-export function ShoppingItemRow({ item, showCategory, isOpen, onOpenChange, onToggle, onQuantity, onDelete }: ShoppingItemRowProps) {
+export function ShoppingItemRow({ item, showCategory, isOpen, onOpenChange, onToggle, isCompleting, onQuantity, onDelete }: ShoppingItemRowProps) {
+  const done = item.completed || isCompleting;
   const category = shoppingCategory(item.category);
 
   return (
     <li>
       <div className="flex">
-        <CheckBox checked={item.completed} label={`«${item.name}» comprado`} onToggle={onToggle} />
+        <CheckBox checked={done} label={`«${item.name}» comprado`} onToggle={onToggle} isCompleting={isCompleting} />
         <button
           type="button"
           aria-expanded={isOpen}
@@ -32,7 +35,7 @@ export function ShoppingItemRow({ item, showCategory, isOpen, onOpenChange, onTo
           <span className="flex-1 min-w-0">
             <span
               className={`block text-base font-semibold leading-snug break-words ${
-                item.completed ? "line-through text-content-muted" : "text-content"
+                done ? "line-through text-content-muted" : "text-content"
               }`}
             >
               {item.name}

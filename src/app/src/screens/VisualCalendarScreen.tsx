@@ -69,7 +69,7 @@ function daysBetween(from: string, to: string): Date[] {
 export function VisualCalendarScreen() {
   const navigate = useNavigate();
   const { tasks, familyMembers, isLoading, refreshTasks } = useTaskStore();
-  const { toggleTask, completingId } = useToggleTask();
+  const { toggleTask, completingIds } = useToggleTask();
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<FilterAssigneeId>("all");
   const [slideDirection, setSlideDirection] = useState<"left" | "right">("left");
 
@@ -91,8 +91,8 @@ export function VisualCalendarScreen() {
     const range = visibleRange(view, parseDateStr(selected), today);
     const visible =
       selectedAssigneeId === "all" ? tasks : tasks.filter((t) => t.assignees.some((a) => a.id === selectedAssigneeId));
-    return { ...range, tasksByDay: groupByDay(visible, range.from, range.to) };
-  }, [tasks, selectedAssigneeId, view, selected, today]);
+    return { ...range, tasksByDay: groupByDay(visible, completingIds, range.from, range.to) };
+  }, [tasks, selectedAssigneeId, view, selected, today, completingIds]);
 
   const move = (step: 1 | -1) => {
     setSlideDirection(step === 1 ? "left" : "right");
@@ -130,7 +130,7 @@ export function VisualCalendarScreen() {
       : view === "week"
         ? formatWeek(monday)
         : capitalizeFirst(current.toLocaleDateString("es-ES", { month: "long", year: "numeric" }));
-  const rowProps = { onOpen: (task: Task) => openTask(task.id), onToggle: toggleTask, completingId };
+  const rowProps = { onOpen: (task: Task) => openTask(task.id), onToggle: toggleTask, completingIds };
   const selectedTasks = tasksByDay.get(selected) ?? [];
   const days = view === "year" ? [] : daysBetween(from, to);
   const yearDays = [...tasksByDay.keys()];
@@ -212,7 +212,7 @@ export function VisualCalendarScreen() {
                         task={task}
                         onOpen={() => openTask(task.id)}
                         onToggle={() => toggleTask(task)}
-                        isCompleting={completingId === task.id}
+                        isCompleting={completingIds.has(task.id)}
                       />
                     ))}
                   </ul>

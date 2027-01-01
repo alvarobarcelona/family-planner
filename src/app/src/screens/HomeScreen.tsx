@@ -23,7 +23,7 @@ const TASK_LIST = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-st
 
 export function HomeScreen() {
   const navigate = useNavigate();
-  const { toggleTask, completingId } = useToggleTask();
+  const { toggleTask, completingIds } = useToggleTask();
   // Destructure refreshTasks
   const { tasksToday, tasksTomorrow, familyMembers, isLoading, refreshTasks } = useTaskStore();
   const { refreshNotes } = useFamilyWallStore();
@@ -77,10 +77,10 @@ export function HomeScreen() {
     () =>
       tasksToday
         .filter((task) => selectedAssigneeId === "all" || task.assignees.some((a) => a.id === selectedAssigneeId))
-        .sort(byPendingThenTime),
-    [tasksToday, selectedAssigneeId]
+        .sort(byPendingThenTime(completingIds)),
+    [tasksToday, selectedAssigneeId, completingIds]
   );
-  const pendingCount = todayTasks.filter((task) => !task.isCompleted).length;
+  const pendingCount = todayTasks.filter((task) => !task.isCompleted && !completingIds.has(task.id)).length;
 
   const openTask = useOpenTask();
 
@@ -127,7 +127,7 @@ export function HomeScreen() {
                   task={task}
                   onOpen={() => openTask(task.id)}
                   onToggle={() => toggleTask(task)}
-                  isCompleting={completingId === task.id}
+                  isCompleting={completingIds.has(task.id)}
                 />
               ))}
             </ul>

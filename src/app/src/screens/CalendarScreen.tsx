@@ -19,7 +19,7 @@ type FilterAssigneeId = "all" | string;
 
 export function CalendarScreen() {
   const navigate = useNavigate();
-  const { toggleTask, completingId } = useToggleTask();
+  const { toggleTask, completingIds } = useToggleTask();
   const { tasks, familyMembers, isLoading, refreshTasks } = useTaskStore();
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<FilterAssigneeId>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -35,8 +35,8 @@ export function CalendarScreen() {
         (selectedAssigneeId === "all" || t.assignees.some((a) => a.id === selectedAssigneeId)) &&
         (!query || t.title.toLowerCase().includes(query) || !!t.description?.toLowerCase().includes(query))
     );
-    return [...groupByDay(visible, today)];
-  }, [tasks, selectedAssigneeId, query, today]);
+    return [...groupByDay(visible, completingIds, today)];
+  }, [tasks, selectedAssigneeId, query, today, completingIds]);
 
   const openTask = useOpenTask();
 
@@ -112,7 +112,7 @@ export function CalendarScreen() {
                 tasks={dayTasks}
                 onOpen={(task) => openTask(task.id)}
                 onToggle={toggleTask}
-                completingId={completingId}
+                completingIds={completingIds}
                 hasNext={index < days.length - 1}
               />
             </div>

@@ -7,7 +7,7 @@ interface TaskCardProps {
   onOpen: () => void;
   /** Without it the card has no checkbox */
   onToggle?: () => void;
-  /** Just marked as done: plays the animation while the server answers */
+  /** Just marked as done: plays the animation before moving to the end */
   isCompleting?: boolean;
 }
 

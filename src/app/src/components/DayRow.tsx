@@ -9,7 +9,7 @@ interface DayRowProps {
   tasks: Task[];
   onOpen: (task: Task) => void;
   onToggle: (task: Task) => void;
-  completingId: string | null;
+  completingIds: ReadonlySet<string>;
   /** Line that joins it with the next day */
   hasNext: boolean;
   /** With it, the day ends with a button to add a task */
@@ -17,7 +17,7 @@ interface DayRowProps {
 }
 
 /** One day of a timeline: the date on the left and its tasks. */
-export function DayRow({ date, tasks, onOpen, onToggle, completingId, hasNext, onAdd }: DayRowProps) {
+export function DayRow({ date, tasks, onOpen, onToggle, completingIds, hasNext, onAdd }: DayRowProps) {
   const day = parseDateStr(date);
   const title = formatDayTitle(day);
   const isToday = date === toLocalDateStr(new Date());
@@ -47,7 +47,7 @@ export function DayRow({ date, tasks, onOpen, onToggle, completingId, hasNext, o
                 task={task}
                 onOpen={() => onOpen(task)}
                 onToggle={() => onToggle(task)}
-                isCompleting={completingId === task.id}
+                isCompleting={completingIds.has(task.id)}
               />
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { FavoriteItem, ShoppingItem } from "../api/shoppingApi";
 import { useShoppingStore } from "../store/useShoppingStore";
+import { useCompleting } from "../hooks/useCompleting";
 import { useModal } from "../context/ModalContext";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
@@ -23,6 +24,7 @@ export function ShoppingListScreen() {
   const { items, favorites, addItem, updateItem, deleteItem, deleteFavorite, deleteCompletedItems, isLoading, error, refresh } =
     useShoppingStore();
   const { confirm, toast } = useModal();
+  const { completingIds, complete } = useCompleting<number>();
 
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
@@ -50,10 +52,13 @@ export function ShoppingListScreen() {
   const usedCategories = SHOPPING_CATEGORIES.filter((c) => items.some((i) => shoppingCategory(i.category) === c));
   const filter = usedCategories.some((c) => c.id === selectedFilter) ? selectedFilter : "all";
   const visible = filter === "all" ? items : items.filter((i) => shoppingCategory(i.category).id === filter);
-  const pending = visible.filter((i) => !i.completed);
-  const bought = visible.filter((i) => i.completed);
-  const allPending = items.filter((i) => !i.completed);
-  const boughtCount = items.length - allPending.length;
+  // Just marked: it stays among the pending ones until its animation ends
+  const isBought = (i: ShoppingItem) => i.completed && !completingIds.has(i.id);
+  const pending = visible.filter((i) => !isBought(i));
+  const bought = visible.filter(isBought);
+  const pendingCount = pending.filter((i) => !completingIds.has(i.id)).length;
+  const allPending = items.filter((i) => !isBought(i));
+  const boughtCount = items.filter((i) => i.completed).length;
 
   const pendingNames = new Set(allPending.map((i) => i.name.toLowerCase()));
   const availableFavorites = favorites.filter((f) => !pendingNames.has(f.name.toLowerCase()));
@@ -126,6 +131,13 @@ export function ShoppingListScreen() {
     }
   };
 
+  const handleToggle = (item: ShoppingItem) => {
+    // Still playing its animation: a second tap must not undo it by accident
+    if (completingIds.has(item.id)) return;
+    const save = () => updateItem(item.id, { completed: !item.completed });
+    attempt(item.completed ? save() : complete(item.id, save));
+  };
+
   const renderRow = (item: ShoppingItem, showCategory: boolean) => (
     <ShoppingItemRow
       key={item.id}
@@ -133,7 +145,8 @@ export function ShoppingListScreen() {
       showCategory={showCategory}
       isOpen={openItemId === item.id}
       onOpenChange={(open) => setOpenItemId(open ? item.id : null)}
-      onToggle={() => attempt(updateItem(item.id, { completed: !item.completed }))}
+      onToggle={() => handleToggle(item)}
+      isCompleting={completingIds.has(item.id)}
       onQuantity={(q) => attempt(updateItem(item.id, { quantity: q }))}
       onDelete={() => handleDelete(item)}
     />
@@ -278,7 +291,7 @@ export function ShoppingListScreen() {
         <section aria-labelledby="pending-heading" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 id="pending-heading" className="text-lg font-bold text-content">
-              {pending.length === 0 ? "Todo comprado" : `${pending.length} por comprar`}
+              {pendingCount === 0 ? "Todo comprado" : `${pendingCount} por comprar`}
             </h2>
             {pending.length > 1 && filter === "all" && (
               <button type="button" aria-pressed={isGrouped} onClick={() => setIsGrouped(!isGrouped)} className={chipClass(isGrouped)}>

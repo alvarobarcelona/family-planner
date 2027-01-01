@@ -1,25 +1,23 @@
-import { useState } from "react";
 import { useModal } from "../context/ModalContext";
 import { useTaskStore, type Task } from "../store/useTaskStore";
+import { useCompleting } from "./useCompleting";
 
 /** Marks a task as done or pending, with its animation and a message if it can't be saved. */
 export function useToggleTask() {
   const { toast } = useModal();
   const { toggleTaskCompletion } = useTaskStore();
-  const [completingId, setCompletingId] = useState<string | null>(null);
+  const { completingIds, complete } = useCompleting<string>();
 
   const toggleTask = async (task: Task) => {
-    if (!task.isCompleted) {
-      setCompletingId(task.id);
-      setTimeout(() => setCompletingId(null), 1000);
-    }
+    // Still playing its animation: a second tap must not undo it by accident
+    if (completingIds.has(task.id)) return;
+    const save = () => toggleTaskCompletion(task.id);
     try {
-      await toggleTaskCompletion(task.id);
+      await (task.isCompleted ? save() : complete(task.id, save));
     } catch {
-      setCompletingId(null);
       toast("No se ha podido guardar. Inténtalo de nuevo.");
     }
   };
 
-  return { toggleTask, completingId };
+  return { toggleTask, completingIds };
 }

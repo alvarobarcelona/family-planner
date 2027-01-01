@@ -23,7 +23,7 @@ export function CheckBox({ checked, label, onToggle, isCompleting = false }: Che
           checked ? "bg-success border-success text-white" : "border-line-field bg-surface"
         }`}
       >
-        {checked && <Icon name="check" className="w-4 h-4" />}
+        {checked && <Icon name="check" className={`w-4 h-4 ${isCompleting ? "animate-check" : ""}`} />}
         {isCompleting && (
           <span className="absolute -inset-2 rounded-full border-green-400 animate-burst pointer-events-none" />
         )}
