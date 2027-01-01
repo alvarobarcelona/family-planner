@@ -4,6 +4,7 @@ import { useTaskStore } from "../store/useTaskStore";
 import { createMember, deleteMember, updateMember, getMembers } from "../api/membersApi";
 import { useModal } from "../context/ModalContext";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { colorStyle } from "../utils/contrast";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 
 const MEMBER_COLORS = [
@@ -98,7 +99,7 @@ export function MembersScreen() {
     };
 
     const handleDelete = async (id: string, memberName: string) => {
-        const ok = await confirm(`¿Eliminar a ${memberName}? (Sus tareas asignadas podrían quedar huérfanas)`);
+        const ok = await confirm(`¿Eliminar a ${memberName}? (Sus tareas asignadas podrían quedar huérfanas)`, { confirmText: "Eliminar", confirmVariant: "danger" });
         if (ok) {
             try {
                 await deleteMember(id);
@@ -277,8 +278,8 @@ export function MembersScreen() {
                             ) : (
                                 <>
                                     <div
-                                        className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-sm"
-                                        style={{ backgroundColor: m.color }}
+                                        className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg shadow-sm"
+                                        style={colorStyle(m.color)}
                                     >
                                         {m.name.charAt(0).toUpperCase()}
                                     </div>

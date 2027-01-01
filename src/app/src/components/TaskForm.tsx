@@ -3,6 +3,7 @@ import { useTaskStore, type Priority, type Recurrence } from "../store/useTaskSt
 import { advancedSummary, notificationOptions, type TaskFormValues } from "./taskFormValues";
 import { nextEndTime } from "../utils/time";
 import { addDays, toLocalDateStr } from "../utils/date";
+import { colorStyle } from "../utils/contrast";
 
 const weekdays = [
   { value: 1, label: "L" },
@@ -94,8 +95,8 @@ function MemberPicker({
               }`}
             >
               <div
-                className="w-6 h-6 rounded-full flex items-center justify-center text-xs text-white font-bold"
-                style={{ backgroundColor: m.color || "#94a3b8" }}
+                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+                style={colorStyle(m.color || "#94a3b8")}
               >
                 {m.name.charAt(0).toUpperCase()}
               </div>

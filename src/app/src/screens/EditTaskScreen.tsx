@@ -113,7 +113,7 @@ export function EditTaskScreen() {
     run(() => updateTask(taskId!, toInput(values)), "No se ha podido actualizar la tarea");
 
   const deleteSingle = async () => {
-    if (await confirm("¿Borrar solo este evento?", { confirmText: "Borrar evento" })) {
+    if (await confirm("¿Borrar solo este evento?", { confirmText: "Borrar evento", confirmVariant: "danger" })) {
       await run(() => removeTask(taskId!, false), "Error al borrar evento");
     }
   };

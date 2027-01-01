@@ -1,11 +1,14 @@
 import { useState, useEffect } from "react";
 import { useTaskStore } from "../store/useTaskStore";
+import { colorStyle } from "../utils/contrast";
 
 interface ProfileSelectScreenProps {
   onSelected: () => void;
+  /** Set when changing profile: the current one is kept */
+  onClose?: () => void;
 }
 
-export function ProfileSelectScreen({ onSelected }: ProfileSelectScreenProps) {
+export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreenProps) {
   const { familyMembers, selectMember, isLoading: storeIsLoading, refreshTasks } = useTaskStore();
   const [isSelecting, setIsSelecting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +34,7 @@ export function ProfileSelectScreen({ onSelected }: ProfileSelectScreenProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 px-6">
+    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 px-6">
       {/* Background decorative circles */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl" />
@@ -92,11 +95,11 @@ export function ProfileSelectScreen({ onSelected }: ProfileSelectScreenProps) {
                 >
                   {/* Avatar */}
                   <div
-                    className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold text-white shadow-lg transition-transform duration-300 group-hover:scale-110"
-                    style={{ backgroundColor: member.color || "#6366f1" }}
+                    className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold shadow-lg transition-transform duration-300 group-hover:scale-110"
+                    style={colorStyle(member.color || "#6366f1")}
                   >
                     {isLoading ? (
-                      <svg className="animate-spin h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <svg className="animate-spin h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                       </svg>
@@ -123,11 +126,11 @@ export function ProfileSelectScreen({ onSelected }: ProfileSelectScreenProps) {
         {/* Skip option */}
         <button
           id="profile-select-skip"
-          onClick={onSelected}
+          onClick={onClose ?? onSelected}
           disabled={isSelecting !== null}
-          className="text-xs text-slate-500 hover:text-slate-400 transition-colors py-2 disabled:opacity-50"
+          className="min-h-11 px-4 text-sm text-slate-300 hover:text-white transition-colors disabled:opacity-50"
         >
-          Continuar sin seleccionar perfil →
+          {onClose ? "Cerrar" : "Continuar sin seleccionar perfil →"}
         </button>
       </div>
     </div>

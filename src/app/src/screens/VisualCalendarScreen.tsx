@@ -2,6 +2,8 @@ import React, { useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { MemberFilter } from "../components/MemberFilter";
+import { colorStyle } from "../utils/contrast";
 
 type ViewMode = "week" | "month" | "year";
 type FilterAssigneeId = "all" | string;
@@ -184,40 +186,7 @@ export function VisualCalendarScreen() {
             </header>
 
             {/* Filters */}
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                <button
-                    type="button"
-                    onClick={() => setSelectedAssigneeId("all")}
-                    className={
-                        "px-4 py-1.5 rounded-full text-sm font-medium transition-all " +
-                        (selectedAssigneeId === "all"
-                            ? "bg-slate-800 text-white shadow-md shadow-slate-300"
-                            : "bg-white text-slate-600 border border-transparent shadow-sm hover:bg-slate-50")
-                    }
-                >
-                    Todos
-                </button>
-
-                {familyMembers.map((m) => (
-                    <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setSelectedAssigneeId(m.id)}
-                        className={
-                            "px-3 py-1.5 rounded-full text-sm font-medium flex items-center gap-2 transition-all " +
-                            (selectedAssigneeId === m.id
-                                ? "bg-slate-800 text-white shadow-md shadow-slate-300"
-                                : "bg-white text-slate-600 border border-transparent shadow-sm hover:bg-slate-50")
-                        }
-                    >
-                        <span
-                            className="inline-block w-2.5 h-2.5 rounded-full ring-2 ring-white"
-                            style={{ backgroundColor: m.color }}
-                        />
-                        {m.name}
-                    </button>
-                ))}
-            </div>
+            <MemberFilter members={familyMembers} value={selectedAssigneeId} onChange={setSelectedAssigneeId} />
 
             {/* Content Area */}
             <div
@@ -331,7 +300,7 @@ function WeekView({ currentDate, tasks, onTaskClick, onAddClick, toggleTaskCompl
                                         key={t.id}
                                         onClick={() => onTaskClick(t.id)}
                                         className="p-1 rounded text-[9px] cursor-pointer hover:opacity-80 shadow-sm truncate"
-                                        style={{ backgroundColor: t.color || t.assignees[0]?.color || '#eee', color: '#fff' }}
+                                        style={colorStyle(t.color || t.assignees[0]?.color || '#eeeeee')}
                                         title={t.title}
                                     >
                                         {t.timeLabel && <span className="opacity-75 mr-0.5">{t.timeLabel}</span>}
@@ -354,7 +323,7 @@ function WeekView({ currentDate, tasks, onTaskClick, onAddClick, toggleTaskCompl
 
             {/* Bottom: List View */}
             <div className="flex-1 overflow-y-auto px-1 space-y-4 pb-4 border-t border-slate-100 pt-2">
-                <h3 className="text-sm font-bold text-dark-400 uppercase tracking-wider">Agenda de la semana</h3>
+                <h3 className="text-sm font-bold text-slate-600 uppercase tracking-wider">Agenda de la semana</h3>
                 {weekDays.map(d => {
                     const dateStr = toLocalDateString(d);
                     const dayTasks = tasks.filter(t => isTaskOnDate(t, dateStr)).sort((a, b) => (a.timeLabel || "").localeCompare(b.timeLabel || ""));
@@ -421,8 +390,8 @@ function WeekView({ currentDate, tasks, onTaskClick, onAddClick, toggleTaskCompl
                                                     onClick={() => onTaskClick(task.id)}
                                                 >
                                                     <div className="flex justify-between items-start gap-2">
-                                                        <div className="flex items-center gap-1.5">
-                                                          <p className={`text-sm font-semibold leading-snug truncate ${task.isCompleted ? "line-through text-slate-500" : "text-slate-800"}`}>
+                                                        <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                                                          <p className={`text-sm font-semibold leading-snug line-clamp-2 break-words min-w-0 ${task.isCompleted ? "line-through text-slate-500" : "text-slate-800"}`}>
                                                               {task.title}
                                                           </p>
                                                           {task.isPrivate && (
@@ -698,8 +667,8 @@ function MonthView({ currentDate, tasks, onDayClick }: { currentDate: Date, task
                                 {dayTasks.slice(0, 4).map((t: any) => (
                                     <div
                                         key={t.id}
-                                        className="text-[9px] px-1.5 py-0.5 rounded-md truncate text-white leading-tight font-medium shadow-sm transition-transform hover:scale-[1.02]"
-                                        style={{ backgroundColor: t.color || t.assignees[0]?.color || '#94a3b8' }}
+                                        className="text-[9px] px-1.5 py-0.5 rounded-md truncate leading-tight font-medium shadow-sm transition-transform hover:scale-[1.02]"
+                                        style={colorStyle(t.color || t.assignees[0]?.color || '#94a3b8')}
                                         title={t.title}
                                     >
                                         {t.title}

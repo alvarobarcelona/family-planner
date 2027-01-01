@@ -67,14 +67,14 @@ function ShoppingListScreenContent() {
     };
 
     const handleDeleteItem = async (id: number) => {
-        const ok = await confirm("¿Borrar elemento?", { title: "Confirmar borrado", confirmText: "Borrar" });
+        const ok = await confirm("¿Borrar elemento?", { title: "Confirmar borrado", confirmText: "Borrar", confirmVariant: "danger" });
         if (ok) {
             deleteItem(id);
         }
     };
 
     const handleDeleteCompleted = async () => {
-        const ok = await confirm("¿Borrar todos los elementos comprados?", { title: "Limpiar lista", confirmText: "Borrar todos" });
+        const ok = await confirm("¿Borrar todos los elementos comprados?", { title: "Limpiar lista", confirmText: "Borrar todos", confirmVariant: "danger" });
         if (ok) {
             await deleteCompletedItems();
         }
@@ -124,7 +124,7 @@ function ShoppingListScreenContent() {
 
     const handleDeleteFavorite = async (id: number, e: React.MouseEvent) => {
         e.stopPropagation();
-        if (await confirm("¿Eliminar de favoritos?", { confirmText: "Eliminar" })) {
+        if (await confirm("¿Eliminar de favoritos?", { confirmText: "Eliminar", confirmVariant: "danger" })) {
             storeDeleteFavorite(id);
         }
     };
@@ -281,7 +281,7 @@ function ShoppingListScreenContent() {
                             </button>
 
                             {showFavorites && (
-                                <div className="mt-3 flex flex-wrap gap-2 p-3 bg-indigo-50/50 rounded-xl animate-in slide-in-from-top-2 border border-indigo-100">
+                                <div className="mt-3 flex flex-wrap gap-2 p-3 bg-indigo-50/50 rounded-xl animate-fadeIn border border-indigo-100">
                                     {suggestedFavorites.map(fav => (
                                         <div
                                             key={fav.id}
@@ -336,7 +336,7 @@ function ShoppingListScreenContent() {
 
                     {/* Filter Options */}
                     {showFiltersDialog && (
-                        <div className="flex flex-wrap gap-2 pb-4 mb-2 animate-fade-in-down">
+                        <div className="flex flex-wrap gap-2 pb-4 mb-2 animate-fadeIn">
                             {CATEGORIES.map((cat) => (
                                 <button
                                     key={cat.id}

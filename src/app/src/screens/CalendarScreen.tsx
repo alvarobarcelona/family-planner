@@ -1,8 +1,10 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
-import { useModal } from "../context/ModalContext";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { MemberFilter } from "../components/MemberFilter";
+import { useDeleteTask } from "../hooks/useDeleteTask";
+import { colorStyle } from "../utils/contrast";
 
 type FilterAssigneeId = "all" | string;
 
@@ -21,8 +23,8 @@ function isTodayOrFuture(dateStr: string): boolean {
 
 export function CalendarScreen() {
   const navigate = useNavigate();
-  const { confirm } = useModal();
-  const { tasks, familyMembers, removeTask, toggleTaskCompletion, refreshTasks } = useTaskStore();
+  const deleteTask = useDeleteTask();
+  const { tasks, familyMembers, toggleTaskCompletion, refreshTasks } = useTaskStore();
   const [selectedAssigneeId, setSelectedAssigneeId] =
     useState<FilterAssigneeId>("all");
   const [animatingTaskId, setAnimatingTaskId] = useState<string | null>(null);
@@ -169,40 +171,7 @@ export function CalendarScreen() {
       </header>
 
       {/* Filtros por miembro (igual que en Hoy) */}
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-        <button
-          type="button"
-          onClick={() => setSelectedAssigneeId("all")}
-          className={
-            "px-4 py-1.5 rounded-full text-sm font-medium transition-all  " +
-            (selectedAssigneeId === "all"
-              ? "bg-slate-800 text-white shadow-md shadow-slate-300"
-              : "bg-white text-slate-600 border border-transparent shadow-sm hover:bg-slate-50")
-          }
-        >
-          Todos
-        </button>
-
-        {familyMembers.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => setSelectedAssigneeId(m.id)}
-            className={
-              "px-3 py-1.5 rounded-full text-sm font-medium flex items-center gap-2 transition-all  " +
-              (selectedAssigneeId === m.id
-                ? "bg-slate-800 text-white shadow-md shadow-slate-300"
-                : "bg-white text-slate-600 border border-transparent shadow-sm hover:bg-slate-50")
-            }
-          >
-            <span
-              className="inline-block w-2.5 h-2.5 rounded-full ring-2 ring-white"
-              style={{ backgroundColor: m.color }}
-            />
-            {m.name}
-          </button>
-        ))}
-      </div>
+      <MemberFilter members={familyMembers} value={selectedAssigneeId} onChange={setSelectedAssigneeId} />
 
       {grouped.length === 0 && (
         <div className="py-12 flex flex-col items-center justify-center text-center opacity-80">
@@ -340,8 +309,8 @@ export function CalendarScreen() {
                           {task.assignees.map((a) => (
                             <span
                               key={a.id}
-                              className="text-[10px] px-2 py-0.5 rounded-full text-white shadow-sm"
-                              style={{ backgroundColor: a.color }}
+                              className="text-[10px] px-2 py-0.5 rounded-full shadow-sm"
+                              style={colorStyle(a.color)}
                             >
                               {a.name}
                             </span>
@@ -385,23 +354,9 @@ export function CalendarScreen() {
 
                       <button
                         type="button"
-                        onClick={async (e) => {
+                        onClick={(e) => {
                           e.stopPropagation();
-                          if (task.seriesId) {
-                            const deleteAll = await confirm("Este evento es parte de una serie.\n\n¿Quieres borrar TODA la serie?", {
-                              title: "Serie Recurrente", confirmText: "Borrar Serie Completa", cancelText: "Borrar solo este"
-                            });
-                            if (deleteAll === true) {
-                              const deleteSeries = await confirm("¿Estás SEGURO de que quieres borrar TODA la serie?", { title: "⚠️ Borrar Serie", confirmText: "Sí, borrar TODO" });
-                              if (deleteSeries) removeTask(task.id, true);
-                            } else if (deleteAll === false) {
-                              const deleteSingle = await confirm("¿Borrar solo este evento?", { title: "Evento único", confirmText: "Borrar evento" });
-                              if (deleteSingle) removeTask(task.id, false);
-                            }
-                          } else {
-                            const ok = await confirm("¿Borrar tarea?", { confirmText: "Borrar" });
-                            if (ok) removeTask(task.id);
-                          }
+                          deleteTask(task);
                         }}
                         className="flex items-center gap-1 rounded-full border border-red-200/60 px-3 py-1 text-[10px] font-medium text-red-400 hover:text-red-600 hover:bg-red-50 hover:border-red-300 active:bg-red-100 transition-colors"
                       >

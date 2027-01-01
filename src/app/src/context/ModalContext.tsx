@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, ReactNode, useRef } from "react";
+import { Button, type ButtonVariant } from "../components/Button";
 import { Modal } from "../components/Modal";
 
 interface ModalOptions {
@@ -8,9 +9,17 @@ interface ModalOptions {
     confirmVariant?: 'primary' | 'danger';
 }
 
+interface ChoiceOption<T extends string> {
+    value: T;
+    label: string;
+    variant?: ButtonVariant;
+}
+
 interface ModalContextValue {
     alert: (message: string, options?: ModalOptions) => Promise<void>;
     confirm: (message: string, options?: ModalOptions) => Promise<boolean | null>;
+    /** Several options plus "Cancelar". Resolves to null if cancelled. */
+    choose: <T extends string>(message: string, options: { title: string; options: ChoiceOption<T>[] }) => Promise<T | null>;
     /** Non-blocking message that disappears on its own. */
     toast: (message: string) => void;
 }
@@ -24,79 +33,64 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     const [content, setContent] = useState<{
         message: string;
         title?: string;
-        type: "alert" | "confirm";
+        type: "alert" | "confirm" | "choose";
         confirmText?: string;
         cancelText?: string;
         confirmVariant?: 'primary' | 'danger';
+        options?: ChoiceOption<string>[];
     } | null>(null);
 
     // We store the resolve function of the current promise
-    const resolveRef = useRef<((value: any) => void) | null>(null);
+    const resolveRef = useRef<((value: unknown) => void) | null>(null);
 
-    const close = useCallback(() => {
+    const settle = useCallback((value: unknown) => {
+        const resolve = resolveRef.current;
+        resolveRef.current = null;
         setIsOpen(false);
-        setTimeout(() => {
-            setContent(null); // Clear content after animation would finish
-            if (resolveRef.current) {
-                // If it was just closed without button click (e.g. background click), assume dismiss/null
-                resolveRef.current(null);
-                resolveRef.current = null;
-            }
-        }, 200);
+        resolve?.(value);
     }, []);
 
-    const handleConfirm = () => {
-        if (resolveRef.current) {
-            resolveRef.current(true);
-            resolveRef.current = null;
-        }
-        close();
-    };
+    const open = useCallback((next: NonNullable<typeof content>, resolve: (value: unknown) => void) => {
+        resolveRef.current?.(null); // Another modal was still open: dismiss it
+        resolveRef.current = resolve;
+        setContent(next);
+        setIsOpen(true);
+    }, []);
 
-    const handleCancel = () => {
-        if (resolveRef.current) {
-            resolveRef.current(false);
-            resolveRef.current = null;
-        }
-        close();
-    };
-
-    const handleDismiss = () => {
-        if (resolveRef.current) {
-            resolveRef.current(null);
-            resolveRef.current = null;
-        }
-        close();
-    };
+    const handleConfirm = () => settle(true);
+    const handleCancel = () => settle(false);
+    const handleDismiss = () => settle(null);
 
     const alert = useCallback((message: string, options?: ModalOptions) => {
         return new Promise<void>((resolve) => {
-            setContent({
+            open({
                 message,
                 title: options?.title || "Aviso",
                 type: "alert",
                 confirmText: options?.confirmText || "Entendido",
                 confirmVariant: options?.confirmVariant
-            });
-            setIsOpen(true);
-            resolveRef.current = () => resolve();
+            }, () => resolve());
         });
-    }, []);
+    }, [open]);
 
     const confirm = useCallback((message: string, options?: ModalOptions) => {
         return new Promise<boolean | null>((resolve) => {
-            setContent({
+            open({
                 message,
                 title: options?.title || "Confirmar",
                 type: "confirm",
                 confirmText: options?.confirmText || "Aceptar",
                 cancelText: options?.cancelText || "Cancelar",
                 confirmVariant: options?.confirmVariant
-            });
-            setIsOpen(true);
-            resolveRef.current = resolve;
+            }, (value) => resolve(value as boolean | null));
         });
-    }, []);
+    }, [open]);
+
+    const choose = useCallback(<T extends string>(message: string, { title, options }: { title: string; options: ChoiceOption<T>[] }) => {
+        return new Promise<T | null>((resolve) => {
+            open({ message, title, type: "choose", options }, (value) => resolve(value as T | null));
+        });
+    }, [open]);
 
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [toastVisible, setToastVisible] = useState(false);
@@ -110,7 +104,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     }, []);
 
     return (
-        <ModalContext.Provider value={{ alert, confirm, toast }}>
+        <ModalContext.Provider value={{ alert, confirm, choose, toast }}>
             {children}
 
             {toastMessage && (
@@ -133,29 +127,27 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                         else handleDismiss(); // Dismiss (null)
                     }}
                     title={content.title}
-                    footer={
-                        <>
+                    footer={content.type === "choose" ? (
+                        <div className="flex flex-col gap-2">
+                            {content.options?.map((option) => (
+                                <Button key={option.value} variant={option.variant} onClick={() => settle(option.value)}>
+                                    {option.label}
+                                </Button>
+                            ))}
+                            <Button variant="text" data-autofocus onClick={handleDismiss}>Cancelar</Button>
+                        </div>
+                    ) : (
+                        <div className="flex justify-end gap-3">
                             {content.type === "confirm" && (
-                                <button
-                                    onClick={handleCancel}
-                                    className="px-4 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors"
-                                >
-                                    {content.cancelText}
-                                </button>
+                                <Button variant="text" onClick={handleCancel}>{content.cancelText}</Button>
                             )}
-                            <button
-                                onClick={handleConfirm}
-                                className={`px-4 py-2 font-medium rounded-xl transition-colors shadow-sm ${content.confirmVariant === 'danger'
-                                        ? "bg-red-600 text-white hover:bg-red-700 shadow-red-200"
-                                        : "bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-200"
-                                    }`}
-                            >
+                            <Button variant={content.confirmVariant ?? "primary"} onClick={handleConfirm}>
                                 {content.confirmText}
-                            </button>
-                        </>
-                    }
+                            </Button>
+                        </div>
+                    )}
                 >
-                    <p className="text-base text-slate-600 leading-relaxed">{content.message}</p>
+                    <p className="text-base leading-relaxed whitespace-pre-line">{content.message}</p>
                 </Modal>
             )}
         </ModalContext.Provider>

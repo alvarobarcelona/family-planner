@@ -2,10 +2,12 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { buildUrl, logout } from "../api/tasksApi";
 import { useTaskStore } from "../store/useTaskStore";
-import { useModal } from "../context/ModalContext";
 import { useFamilyWallStore } from "../store/useFamilyWallStore";
 import { FamilyWall } from "../components/FamilyWall";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { MemberFilter } from "../components/MemberFilter";
+import { useDeleteTask } from "../hooks/useDeleteTask";
+import { colorStyle } from "../utils/contrast";
 import { DonationScreen } from "./DonationScreen";
 
 type FilterAssigneeId = "all" | string;
@@ -14,9 +16,9 @@ export function HomeScreen() {
   const navigate = useNavigate();
   const dayRaw = new Date().toLocaleDateString('es-ES', { weekday: 'long' });
   const DayString = dayRaw.charAt(0).toUpperCase() + dayRaw.slice(1);
-  const { confirm } = useModal();
+  const deleteTask = useDeleteTask();
   // Destructure refreshTasks
-  const { tasksToday, tasksTomorrow, familyMembers, removeTask, toggleTaskCompletion, isLoading, refreshTasks } = useTaskStore();
+  const { tasksToday, tasksTomorrow, familyMembers, toggleTaskCompletion, isLoading, refreshTasks } = useTaskStore();
   const { refreshNotes } = useFamilyWallStore();
   const [selectedAssigneeId, setSelectedAssigneeId] =
     useState<FilterAssigneeId>("all");
@@ -133,42 +135,8 @@ export function HomeScreen() {
           </svg>
         </div>
 
-        <div>Filtros</div>
         {/* Filtros por miembro */}
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          <button
-            type="button"
-            onClick={() => setSelectedAssigneeId("all")}
-            className={
-              "px-4 py-1.5 rounded-full text-sm font-medium transition-all " +
-              (selectedAssigneeId === "all"
-                ? "bg-slate-800 text-white shadow-md shadow-slate-300"
-                : "bg-white text-slate-600 border border-transparent shadow-sm hover:bg-slate-50")
-            }
-          >
-            Todos
-          </button>
-
-          {familyMembers.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setSelectedAssigneeId(m.id)}
-              className={
-                "px-3 py-1.5 rounded-full text-sm font-medium flex items-center gap-2 transition-all " +
-                (selectedAssigneeId === m.id
-                  ? "bg-slate-800 text-white shadow-md shadow-slate-300"
-                  : "bg-white text-slate-600 border border-transparent shadow-sm hover:bg-slate-50")
-              }
-            >
-              <span
-                className="inline-block w-2.5 h-2.5 rounded-full ring-2 ring-white"
-                style={{ backgroundColor: m.color }}
-              />
-              {m.name}
-            </button>
-          ))}
-        </div>
+        <MemberFilter members={familyMembers} value={selectedAssigneeId} onChange={setSelectedAssigneeId} />
 
         {
           isLoading && (
@@ -252,8 +220,8 @@ export function HomeScreen() {
                         {task.assignees.map((a) => (
                           <span
                             key={a.id}
-                            className="text-[10px] px-1.5 py-0.5 rounded-full text-white"
-                            style={{ backgroundColor: a.color }}
+                            className="text-[10px] px-1.5 py-0.5 rounded-full"
+                            style={colorStyle(a.color)}
                           >
                             {a.name}
                           </span>
@@ -302,50 +270,9 @@ export function HomeScreen() {
                   </div>
                   <button
                     type="button"
-                    onClick={async (e) => {
+                    onClick={(e) => {
                       e.stopPropagation();
-                      if (task.seriesId) {
-                        const deleteAll = await confirm(
-                          "Este evento es parte de una serie.\n\n¿Quieres borrar TODA la serie?",
-                          {
-                            title: "Serie Recurrente",
-                            confirmText: "Borrar Serie Completa",
-                            cancelText: "Borrar solo este evento"
-                          }
-                        );
-
-                        if (deleteAll === true) {
-                          // Wait for the first modal to fully close (200ms animation)
-                          await new Promise(resolve => setTimeout(resolve, 300));
-
-                          const deleteSeries = await confirm(
-                            "¿Estás SEGURO de que quieres borrar TODA la serie?\n\nEsta acción borrará todos los eventos futuros y pasados de esta serie y no se puede deshacer.",
-                            { title: "⚠️ Borrar Serie Completa", confirmText: "Sí, borrar TODO", cancelText: "Cancelar" }
-                          );
-
-                          if (deleteSeries === true) {
-                            removeTask(task.id, true);
-                          }
-                        } else if (deleteAll === false) {
-                          // User explicitly clicked "Delete only this event" (Cancel button)
-                          // Wait for the first modal to fully close (200ms animation)
-                          await new Promise(resolve => setTimeout(resolve, 300));
-
-                          const deleteSingle = await confirm(
-                            "¿Estás seguro de que quieres borrar solo este evento?",
-                            { title: "Evento único", confirmText: "Sí, borrar" }
-                          );
-
-                          // If deleteSingle is null (dismissed) or false (cancel), we do nothing.
-                          if (deleteSingle === true) {
-                            removeTask(task.id, false);
-                          }
-                        }
-                        // If deleteAll is null (backdrop click), we do nothing (cancel operation).
-                      } else {
-                        const ok = await confirm("¿Borrar tarea?", { confirmText: "Borrar", title: "Confirmar" });
-                        if (ok) removeTask(task.id);
-                      }
+                      deleteTask(task);
                     }}
                     className="mt-4 self-end flex items-center gap-1.5 rounded-full border border-red-200 px-4 py-1 text-xs font-medium text-red-500 hover:bg-red-50 hover:border-red-400 active:bg-red-100 transition-colors"
                   >
@@ -445,8 +372,8 @@ export function HomeScreen() {
                         {task.assignees.map((a) => (
                           <span
                             key={a.id}
-                            className="text-[10px] px-1.5 py-0.5 rounded-full text-white"
-                            style={{ backgroundColor: a.color }}
+                            className="text-[10px] px-1.5 py-0.5 rounded-full"
+                            style={colorStyle(a.color)}
                           >
                             {a.name}
                           </span>

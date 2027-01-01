@@ -15,6 +15,7 @@ import { ProfileSelectScreen } from "./screens/ProfileSelectScreen";
 import { TaskProvider } from "./store/useTaskStore";
 import { useTaskStore } from "./store/useTaskStore";
 import { useNotifications } from "./hooks/useNotifications";
+import { colorStyle } from "./utils/contrast";
 import { ShoppingProvider } from "./store/useShoppingStore";
 import { FamilyWallProvider } from "./store/useFamilyWallStore";
 
@@ -29,7 +30,7 @@ function AppContent() {
     <div className="min-h-screen text-slate-900 flex flex-col relative">
       {/* Profile selector overlay */}
       {showProfileSelect && (
-        <ProfileSelectScreen onSelected={() => setShowProfileSelect(false)} />
+        <ProfileSelectScreen onSelected={() => setShowProfileSelect(false)} onClose={() => setShowProfileSelect(false)} />
       )}
 
       <main className="flex-1 w-full mx-auto px-4 py-8 pb-36 pb-[calc(9rem+env(safe-area-inset-bottom))] max-w-md md:max-w-4xl lg:max-w-6xl transition-all duration-300">
@@ -129,8 +130,8 @@ function AppContent() {
             className="fixed top-2 left-1/2 -translate-x-1/2 md:top-4 md:right-4 md:left-auto md:translate-x-0 z-40 flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-slate-200 shadow-lg rounded-full px-3 py-1.5 transition-all hover:shadow-xl hover:scale-105 active:scale-85"
           >
             <div
-              className="w-4 h-4 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-sm"
-              style={{ backgroundColor: currentMemberColor || "#6366f1" }}
+              className="w-4 h-4 rounded-full flex items-center justify-center text-xs font-bold shadow-sm"
+              style={colorStyle(currentMemberColor || "#6366f1")}
             >
               {currentMemberName.charAt(0).toUpperCase()}
             </div>

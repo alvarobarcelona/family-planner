@@ -24,7 +24,7 @@ function PhotoViewer({ imageUrl, caption, onClose }: { imageUrl: string; caption
             aria-modal="true"
             aria-label="Foto de la nota"
             onClick={onClose}
-            className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 p-4 bg-black/85 backdrop-blur-sm animate-fadeIn"
         >
             <button
                 type="button"
@@ -96,7 +96,7 @@ export function FamilyWall() {
     };
 
     const handleDelete = async (id: string) => {
-        const ok = await confirm("¿Quitar esta nota?", { confirmText: "Quitar" });
+        const ok = await confirm("¿Quitar esta nota?", { confirmText: "Quitar", confirmVariant: "danger" });
         if (ok) deleteNote(id);
     };
 
@@ -192,7 +192,7 @@ export function FamilyWall() {
 
             {/* Add Note Form */}
             {isAdding && (
-                <form onSubmit={handleAdd} className="bg-white p-3 rounded-xl border border-indigo-100 shadow-sm mb-4 animate-in slide-in-from-top-2">
+                <form onSubmit={handleAdd} className="bg-white p-3 rounded-xl border border-indigo-100 shadow-sm mb-4 animate-fadeIn">
                     <textarea
                         rows={3}
                         placeholder="Escribe algo..."
@@ -352,7 +352,7 @@ export function FamilyWall() {
                                 </div>
                             )}
 
-                            <p className="text-sm font-handwriting leading-snug whitespace-pre-line flex-1">
+                            <p className="text-sm leading-snug whitespace-pre-line flex-1">
                                 {note.content}
                             </p>
 
@@ -362,7 +362,8 @@ export function FamilyWall() {
                                 </span>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); handleDelete(note.id); }}
-                                    className=" p-1 text-red"
+                                    aria-label="Quitar nota"
+                                    className="p-1"
                                 >
                                     🗑️
                                 </button>
