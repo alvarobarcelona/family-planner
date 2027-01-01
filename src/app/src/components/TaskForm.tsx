@@ -50,6 +50,8 @@ function quickDates(): { label: string; value: string }[] {
 }
 
 const inputClass = `w-full min-w-0 ${fieldClass}`;
+// Fixed width: iOS gives date fields a width of their own that overflows narrow screens
+const dateClass = `block w-44 max-w-full min-w-0 appearance-none ${fieldClass}`;
 const labelClass = "block text-sm font-semibold text-content";
 const chipClass = (active: boolean) =>
   `min-h-11 px-3.5 rounded-full border text-sm font-semibold transition-colors ${
@@ -217,7 +219,7 @@ export function TaskForm({
         <label className={labelClass} htmlFor="date">
           Fecha
         </label>
-        <input id="date" type="date" className={inputClass} value={v.date} onChange={(e) => changeDate(e.target.value)} />
+        <input id="date" type="date" className={dateClass} value={v.date} onChange={(e) => changeDate(e.target.value)} />
         <div className="flex flex-wrap gap-2 mt-2">
           {quickDates().map((d) => (
             <button key={d.label} type="button" aria-pressed={v.date === d.value} onClick={() => changeDate(d.value)} className={chipClass(v.date === d.value)}>
@@ -351,7 +353,7 @@ export function TaskForm({
             <input
               id="endDate"
               type="date"
-              className={inputClass}
+              className={dateClass}
               value={v.endDate}
               onChange={(e) => set("endDate", e.target.value)}
               min={v.date}
@@ -505,7 +507,7 @@ export function TaskForm({
                       <input
                         type="date"
                         aria-label="Último día de la serie"
-                        className={inputClass}
+                        className={dateClass}
                         disabled={v.recurrenceEndCondition !== "DATE"}
                         value={v.recurrenceEndDate}
                         onChange={(e) => set("recurrenceEndDate", e.target.value)}
