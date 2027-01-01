@@ -13,6 +13,9 @@ import { sendNotification } from "./services/pushService";
 let cachedNotificationTasks: any[] | null = null;
 let tasksDirty: boolean = true;
 
+// Margen para enviar avisos atrasados (servidor dormido, reinicios, etc.)
+const NOTIFICATION_GRACE_MS = 15 * 60 * 1000;
+
 // Try explicit load if missing
 if (!process.env.VAPID_PUBLIC_KEY) {
   const envPath = path.resolve(process.cwd(), ".env");
@@ -113,6 +116,7 @@ interface Task {
 }
 
 // Helper function to get Central European Time offset (UTC+1 or UTC+2)
+// `date` lleva la hora local de Madrid puesta como si fuera UTC
 function getCETOffset(date: Date): number {
   // CET (Central European Time) rules:
   // - Winter: UTC+1 (60 minutes)
@@ -125,14 +129,14 @@ function getCETOffset(date: Date): number {
   // Find last Sunday of March
   const marchLastDay = new Date(Date.UTC(year, 2, 31)); // March 31
   const marchLastSunday = new Date(marchLastDay);
-  marchLastSunday.setUTCDate(31 - ((marchLastDay.getUTCDay() || 7) - 7));
-  marchLastSunday.setUTCHours(1, 0, 0, 0); // 2:00 AM CET = 1:00 AM UTC
+  marchLastSunday.setUTCDate(31 - marchLastDay.getUTCDay());
+  marchLastSunday.setUTCHours(2, 0, 0, 0); // 2:00 AM hora local
 
   // Find last Sunday of October
   const octoberLastDay = new Date(Date.UTC(year, 9, 31)); // October 31
   const octoberLastSunday = new Date(octoberLastDay);
-  octoberLastSunday.setUTCDate(31 - ((octoberLastDay.getUTCDay() || 7) - 7));
-  octoberLastSunday.setUTCHours(1, 0, 0, 0); // 3:00 AM CEST = 1:00 AM UTC
+  octoberLastSunday.setUTCDate(31 - octoberLastDay.getUTCDay());
+  octoberLastSunday.setUTCHours(3, 0, 0, 0); // 3:00 AM hora local
 
   // Check if date is in DST period
   const isDST = date >= marchLastSunday && date < octoberLastSunday;
@@ -713,6 +717,18 @@ async function initDb() {
   } catch (err) {
     console.log("Column recurrence_count error:", err);
   }
+
+  // Add privacy columns
+  try {
+    await pool.query(`
+      ALTER TABLE tasks 
+      ADD COLUMN IF NOT EXISTS is_private boolean DEFAULT false,
+      ADD COLUMN IF NOT EXISTS created_by_member_id text;
+    `);
+  } catch (err) {
+    console.log("Privacy columns error:", err);
+  }
+
   // 1. Households
   await pool.query(`
     CREATE TABLE IF NOT EXISTS households (
@@ -1186,6 +1202,28 @@ app.put("/api/family-wall/:id", authMiddleware, async (req, res) => {
   }
 });
 
+// Texto del aviso según los minutos que faltan (negativo = ya ha empezado)
+function formatNotificationBody(minutesLeft: number): string {
+  if (minutesLeft === 0) return "¡Comienza ahora!";
+
+  const total = Math.abs(minutesLeft);
+  let amount = total;
+  let unit = ["minuto", "minutos"];
+  if (total % 10080 === 0) {
+    amount = total / 10080;
+    unit = ["semana", "semanas"];
+  } else if (total % 1440 === 0) {
+    amount = total / 1440;
+    unit = ["día", "días"];
+  } else if (total % 60 === 0) {
+    amount = total / 60;
+    unit = ["hora", "horas"];
+  }
+
+  const timeText = `${amount} ${amount === 1 ? unit[0] : unit[1]}`;
+  return minutesLeft > 0 ? `Comienza en ${timeText}` : `Comenzó hace ${timeText}`;
+}
+
 // Notification Checker Function (used by scheduler and cron job)
 async function checkAndSendNotifications(): Promise<{
   sent: number;
@@ -1200,22 +1238,29 @@ async function checkAndSendNotifications(): Promise<{
     // Refresh cache only if dirty or cache doesn't exist
     if (tasksDirty || !cachedNotificationTasks) {
       const todayStr = now.toISOString().slice(0, 10);
-      const result = await pool.query(
-        `
+      // Se limpia antes de consultar: si una tarea cambia durante la consulta,
+      // el flag vuelve a true y se recarga en la siguiente pasada.
+      tasksDirty = false;
+      try {
+        const result = await pool.query(
+          `
         SELECT * FROM tasks 
         WHERE date >= $1 
         AND notification_time IS NOT NULL 
         AND time_label IS NOT NULL
         AND (notification_sent IS NULL OR notification_sent = false)
       `,
-        [todayStr],
-      );
-      cachedNotificationTasks = result.rows;
-      tasksDirty = false;
-      console.log(`Loaded scheduled notifications from DB into memory. Count: ${cachedNotificationTasks.length}`);
+          [todayStr],
+        );
+        cachedNotificationTasks = result.rows;
+      } catch (err) {
+        tasksDirty = true;
+        throw err;
+      }
+      console.log(`Loaded scheduled notifications from DB into memory. Count: ${cachedNotificationTasks?.length ?? 0}`);
     }
 
-    const tasksToProcess = [...cachedNotificationTasks];
+    const tasksToProcess = [...(cachedNotificationTasks ?? [])];
 
     for (const task of tasksToProcess) {
       const [hours, minutes] = task.time_label.split(":").map(Number);
@@ -1251,15 +1296,26 @@ async function checkAndSendNotifications(): Promise<{
 
       const diff = now.getTime() - notifyTime.getTime();
 
-      // Check if within last 30 seconds (matching scheduler interval)
-      if (diff >= 0 && diff < 30000) {
-        console.log(`Sending notification for task: ${task.title}`);
-
+      if (diff >= 0 && diff < NOTIFICATION_GRACE_MS) {
         const householdId = task.household_id; // Now dynamic!
         if (!householdId) {
           console.error("Task missing household_id", task.id);
           continue;
         }
+
+        // Reserva atómica antes de enviar: evita duplicados si coinciden dos
+        // comprobaciones o si falla algo a mitad del envío.
+        const claim = await pool.query(
+          `UPDATE tasks SET notification_sent = true
+           WHERE id = $1 AND notification_sent IS NOT TRUE`,
+          [task.id],
+        );
+        cachedNotificationTasks = (cachedNotificationTasks ?? []).filter(
+          (t) => t.id !== task.id,
+        );
+        if (claim.rowCount === 0) continue;
+
+        console.log(`Sending notification for task: ${task.title}`);
 
         const assignees = task.assignees;
         const assigneeIds = assignees.map((a: any) => a.id);
@@ -1285,22 +1341,12 @@ async function checkAndSendNotifications(): Promise<{
         );
 
         for (const sub of subsRes.rows) {
-          let timeText = `${task.notification_time} minutos`;
-          
-          if (task.notification_time >= 10080 && task.notification_time % 10080 === 0) {
-            const weeks = task.notification_time / 10080;
-            timeText = weeks === 1 ? "1 semana" : `${weeks} semanas`;
-          } else if (task.notification_time >= 1440 && task.notification_time % 1440 === 0) {
-            const days = task.notification_time / 1440;
-            timeText = days === 1 ? "1 día" : `${days} días`;
-          } else if (task.notification_time >= 60 && task.notification_time % 60 === 0) {
-            const hours = task.notification_time / 60;
-            timeText = hours === 1 ? "1 hora" : `${hours} horas`;
-          }
-
-          const bodyText = task.notification_time === 0 
-            ? "¡Comienza ahora!" 
-            : `Comienza en ${timeText}`;
+          // Con antelaciones de un día o más, unos minutos de retraso no importan
+          const minutesLeft =
+            task.notification_time >= 1440
+              ? task.notification_time
+              : task.notification_time - Math.floor(diff / 60000);
+          const bodyText = formatNotificationBody(minutesLeft);
 
           const payload = {
             title: `${task.title}`,
@@ -1327,14 +1373,6 @@ async function checkAndSendNotifications(): Promise<{
             errorCount++;
           }
         }
-
-        await pool.query(
-          "UPDATE tasks SET notification_sent = true WHERE id = $1",
-          [task.id],
-        );
-
-        // Remove from memory cache to skip in next local loop run without hitting DB
-        cachedNotificationTasks = cachedNotificationTasks!.filter(t => t.id !== task.id);
       }
     }
   } catch (err) {
@@ -1493,7 +1531,6 @@ initDb()
 
     // POST crear tarea(s)
     app.post("/api/tasks", authMiddleware, async (req, res) => {
-      tasksDirty = true;
       const {
         title,
         date,
@@ -1871,12 +1908,13 @@ initDb()
       } catch (err) {
         console.error("Error en POST /api/tasks", err);
         res.status(500).json({ message: "Error interno" });
+      } finally {
+        tasksDirty = true; // tras escribir, aunque falle a medias
       }
     });
 
     // PUT actualizar tarea
     app.put("/api/tasks/:id", authMiddleware, async (req, res) => {
-      tasksDirty = true;
       const { id } = req.params;
       const { updateAll } = req.query;
       const householdId = req.user?.householdId;
@@ -1942,7 +1980,7 @@ initDb()
         // SERIES UPDATE
         if (updateAll === "true") {
           const taskRes = await pool.query(
-            "SELECT series_id FROM tasks WHERE id = $1 AND household_id = $2",
+            "SELECT series_id, is_private, created_by_member_id FROM tasks WHERE id = $1 AND household_id = $2",
             [id, householdId],
           );
           if ((taskRes.rowCount ?? 0) === 0) {
@@ -1951,10 +1989,29 @@ initDb()
           if (taskRes.rows[0].series_id) {
             const seriesId = taskRes.rows[0].series_id;
 
+            // Conservar la privacidad: las tareas se borran y se recrean
+            const seriesIsPrivate: boolean =
+              isPrivate ?? taskRes.rows[0].is_private ?? false;
+            // Una tarea privada sin creador no la vería nadie
+            const seriesCreatorId: string | null =
+              taskRes.rows[0].created_by_member_id ??
+              (seriesIsPrivate ? (req.user?.memberId ?? null) : null);
+
             // 1. Delete old series
-            await pool.query(
-              "DELETE FROM tasks WHERE series_id = $1 AND household_id = $2",
+            const deleted = await pool.query(
+              `DELETE FROM tasks WHERE series_id = $1 AND household_id = $2
+               RETURNING date, time_label, notification_time, notification_sent`,
               [seriesId, householdId],
+            );
+            // Avisos ya enviados, para no repetirlos si no cambia su horario
+            const notificationKey = (d: string, t: unknown, n: unknown) =>
+              `${d}|${t ?? ""}|${n ?? ""}`;
+            const alreadySent = new Set(
+              deleted.rows
+                .filter((row) => row.notification_sent)
+                .map((row) =>
+                  notificationKey(row.date, row.time_label, row.notification_time),
+                ),
             );
 
             // 2. Generate new tasks
@@ -1978,6 +2035,8 @@ initDb()
               recurrenceInterval: (req.body as any).recurrenceInterval,
               recurrenceEndDate: (req.body as any).recurrenceEndDate,
               recurrenceCount: (req.body as any).recurrenceCount,
+              isPrivate: seriesIsPrivate,
+              createdByMemberId: seriesCreatorId ?? undefined,
             };
 
             const tasksToAdd: Task[] = [];
@@ -2129,8 +2188,8 @@ initDb()
             // Insert all
             const insertPromises = tasksToAdd.map((t: any) =>
               pool.query(
-                `INSERT INTO tasks (id, household_id, title, date, end_date, time_label, end_time, priority, recurrence, description, assignees, series_id, days_of_week, duration_weeks, notification_time, color, created_by, recurrence_interval, recurrence_end_date, recurrence_count, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+                `INSERT INTO tasks (id, household_id, title, date, end_date, time_label, end_time, priority, recurrence, description, assignees, series_id, days_of_week, duration_weeks, notification_time, color, created_by, recurrence_interval, recurrence_end_date, recurrence_count, created_at, notification_sent, is_private, created_by_member_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
                 [
                   t.id,
                   householdId,
@@ -2153,6 +2212,11 @@ initDb()
                   t.recurrenceEndDate ?? null,
                   t.recurrenceCount ?? null,
                   t.createdAt ?? new Date(),
+                  alreadySent.has(
+                    notificationKey(t.date, t.timeLabel, t.notificationTime),
+                  ),
+                  seriesIsPrivate,
+                  seriesCreatorId,
                 ],
               ),
             );
@@ -2167,7 +2231,14 @@ initDb()
         const result = await pool.query(
           `
       UPDATE tasks
-      SET title = $1, date = $2, end_date = $3, time_label = $4, end_time = $5, priority = $6, recurrence = $7, description = $8, assignees = $9, days_of_week = $10, duration_weeks = $11, notification_time = $12, color = $13, is_completed = $14, created_by = COALESCE($15, created_by), created_at = COALESCE($16, created_at), recurrence_interval = $19, recurrence_end_date = $20, recurrence_count = $21, is_private = COALESCE($22, is_private)
+      SET title = $1, date = $2, end_date = $3, time_label = $4, end_time = $5, priority = $6, recurrence = $7, description = $8, assignees = $9, days_of_week = $10, duration_weeks = $11, notification_time = $12, color = $13, is_completed = $14, created_by = COALESCE($15, created_by), created_at = COALESCE($16, created_at), recurrence_interval = $19, recurrence_end_date = $20, recurrence_count = $21, is_private = COALESCE($22, is_private),
+          notification_sent = CASE
+            WHEN date IS DISTINCT FROM $2
+              OR time_label IS DISTINCT FROM $4
+              OR notification_time IS DISTINCT FROM $12
+            THEN false
+            ELSE notification_sent
+          END
       WHERE id = $17 AND household_id = $18
       RETURNING *
     `,
@@ -2183,7 +2254,7 @@ initDb()
             JSON.stringify([member]),
             daysOfWeek ?? null,
             durationWeeks || null,
-            notificationTime || null,
+            notificationTime ?? null,
             color || null,
             isCompleted ?? null,
             createdBy ?? null,
@@ -2229,12 +2300,13 @@ initDb()
       } catch (err) {
         console.error("Error en PUT /api/tasks/:id", err);
         res.status(500).json({ message: "Error interno" });
+      } finally {
+        tasksDirty = true; // tras escribir, aunque falle a medias
       }
     });
 
     // DELETE
     app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
-      tasksDirty = true;
       const { id } = req.params;
       const { deleteAll } = req.query;
       const householdId = req.user?.householdId;
@@ -2269,6 +2341,8 @@ initDb()
       } catch (err) {
         console.error("Error en DELETE /api/tasks/:id", err);
         res.status(500).json({ message: "Error interno" });
+      } finally {
+        tasksDirty = true; // tras escribir, aunque falle a medias
       }
     });
 
