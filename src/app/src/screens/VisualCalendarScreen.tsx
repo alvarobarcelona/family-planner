@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
+import { PullToRefresh } from "../components/PullToRefresh";
 
 type ViewMode = "week" | "month" | "year";
 type FilterAssigneeId = "all" | string;
@@ -24,7 +25,7 @@ const isTaskOnDate = (task: any, dateStr: string) => {
 
 export function VisualCalendarScreen() {
     const navigate = useNavigate();
-    const { tasks, familyMembers, toggleTaskCompletion } = useTaskStore();
+    const { tasks, familyMembers, toggleTaskCompletion, refreshTasks } = useTaskStore();
 
     // State
     const [currentDate, setCurrentDate] = useState(new Date());
@@ -94,22 +95,24 @@ export function VisualCalendarScreen() {
     };
 
     // Swipe Logic
-    const [touchStart, setTouchStart] = useState<number | null>(null);
-    const [touchEnd, setTouchEnd] = useState<number | null>(null);
+    const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
+    const [touchEnd, setTouchEnd] = useState<{ x: number; y: number } | null>(null);
     const minSwipeDistance = 50;
 
     const onTouchStart = (e: React.TouchEvent) => {
         setTouchEnd(null);
-        setTouchStart(e.targetTouches[0].clientX);
+        setTouchStart({ x: e.targetTouches[0].clientX, y: e.targetTouches[0].clientY });
     };
 
     const onTouchMove = (e: React.TouchEvent) => {
-        setTouchEnd(e.targetTouches[0].clientX);
+        setTouchEnd({ x: e.targetTouches[0].clientX, y: e.targetTouches[0].clientY });
     };
 
     const onTouchEnd = () => {
         if (!touchStart || !touchEnd) return;
-        const distance = touchStart - touchEnd;
+        const distance = touchStart.x - touchEnd.x;
+        // Mostly vertical: scroll or pull to refresh, not a date change
+        if (Math.abs(touchStart.y - touchEnd.y) > Math.abs(distance)) return;
         const isLeftSwipe = distance > minSwipeDistance;
         const isRightSwipe = distance < -minSwipeDistance;
 
@@ -121,7 +124,7 @@ export function VisualCalendarScreen() {
     };
 
     return (
-        <div className="space-y-3 h-full flex flex-col">
+        <PullToRefresh onRefresh={refreshTasks} className="space-y-3 h-full flex flex-col">
             {/* Header */}
             <header className="mt-1 mb-2 flex flex-col gap-3">
                 <div className="flex justify-between items-center">
@@ -277,7 +280,7 @@ export function VisualCalendarScreen() {
                     </button>
                 )}
             </div>
-        </div>
+        </PullToRefresh>
     );
 }
 

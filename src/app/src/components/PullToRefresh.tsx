@@ -1,7 +1,8 @@
-import { useState, useRef, ReactNode } from "react";
+import { useState, useRef, useEffect, ReactNode } from "react";
 
 interface PullToRefreshProps {
-    onRefresh: () => Promise<void>;
+    /** Resolves to false if the data could not be refreshed */
+    onRefresh: () => Promise<boolean>;
     children: ReactNode;
     className?: string;
 }
@@ -9,17 +10,40 @@ interface PullToRefreshProps {
 export function PullToRefresh({ onRefresh, children, className = "" }: PullToRefreshProps) {
     const [pullDistance, setPullDistance] = useState(0);
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [hasError, setHasError] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    const startX = useRef(0);
     const startY = useRef(0);
+    const isVertical = useRef(false); // direction already confirmed for this gesture
     const isPulling = useRef(false);
 
     const THRESHOLD = 80;
+    const ERROR_DURATION_MS = 4000;
     const MAX_PULL = 120;
+    const DIRECTION_SLOP = 10; // px before deciding if the gesture is vertical
+
+    // True if the touch starts inside an inner list that is already scrolled down
+    const isInsideScrolledList = (target: EventTarget) => {
+        let el = target instanceof Element ? target : null;
+        while (el && el !== containerRef.current) {
+            if (el.scrollTop > 0) return true;
+            el = el.parentElement;
+        }
+        return false;
+    };
+
+    useEffect(() => {
+        if (!hasError) return;
+        const timer = setTimeout(() => setHasError(false), ERROR_DURATION_MS);
+        return () => clearTimeout(timer);
+    }, [hasError]);
 
     const handleTouchStart = (e: React.TouchEvent) => {
         // Fallback to window scroll if container has no scroll logic
         const scrollTop = containerRef.current?.scrollTop || window.scrollY || 0;
-        if (scrollTop === 0 && !isRefreshing) {
+        if (scrollTop <= 0 && !isRefreshing && e.touches.length === 1 && !isInsideScrolledList(e.target)) {
+            startX.current = e.touches[0].clientX;
+            isVertical.current = false;
             startY.current = e.touches[0].clientY;
             isPulling.current = true;
         } else {
@@ -32,6 +56,17 @@ export function PullToRefresh({ onRefresh, children, className = "" }: PullToRef
 
         const currentY = e.touches[0].clientY;
         const diff = currentY - startY.current;
+
+        if (!isVertical.current) {
+            const diffX = Math.abs(e.touches[0].clientX - startX.current);
+            if (Math.max(diffX, Math.abs(diff)) < DIRECTION_SLOP) return;
+            if (diffX > Math.abs(diff)) {
+                // Horizontal swipe (filters, calendar): not ours
+                isPulling.current = false;
+                return;
+            }
+            isVertical.current = true;
+        }
 
         if (diff > 0) {
             // Prevent default scroll behavior if pulling down at top
@@ -55,8 +90,13 @@ export function PullToRefresh({ onRefresh, children, className = "" }: PullToRef
         if (pullDistance > THRESHOLD) {
             setIsRefreshing(true);
             setPullDistance(THRESHOLD); // Snap to threshold
+            setHasError(false);
             try {
-                await onRefresh();
+                const ok = await onRefresh();
+                setHasError(!ok);
+            } catch (err) {
+                console.error("Error refreshing", err);
+                setHasError(true);
             } finally {
                 setIsRefreshing(false);
                 setPullDistance(0);
@@ -66,6 +106,12 @@ export function PullToRefresh({ onRefresh, children, className = "" }: PullToRef
         }
     };
 
+    const handleTouchCancel = () => {
+        if (!isPulling.current) return;
+        isPulling.current = false;
+        setPullDistance(0);
+    };
+
     return (
         <div
             ref={containerRef}
@@ -73,6 +119,7 @@ export function PullToRefresh({ onRefresh, children, className = "" }: PullToRef
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchCancel}
         >
             {/* Refresh Indicator */}
             <div
@@ -104,6 +151,15 @@ export function PullToRefresh({ onRefresh, children, className = "" }: PullToRef
                     )}
                 </div>
             </div>
+
+            {hasError && (
+                <div
+                    role="alert"
+                    className="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-red-50 text-red-700 border border-red-200 shadow-lg rounded-full px-4 py-2 text-sm font-medium text-center pointer-events-none"
+                >
+                    No se ha podido actualizar. Revisa tu conexión.
+                </div>
+            )}
 
             {children}
         </div>

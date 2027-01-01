@@ -35,6 +35,12 @@ body {
   color: #1e293b;
 }
 
+/* Evita que el navegador recargue la página al usar nuestro PullToRefresh */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
 /* Contenedor “tipo Tailwind” pero en CSS normal */
 .container {
   max-width: 28rem; /* ~ max-w-md */

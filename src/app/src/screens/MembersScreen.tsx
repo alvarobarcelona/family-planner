@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
 import { createMember, deleteMember, updateMember, getMembers } from "../api/membersApi";
 import { useModal } from "../context/ModalContext";
+import { PullToRefresh } from "../components/PullToRefresh";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 
 const MEMBER_COLORS = [
@@ -66,11 +67,18 @@ export function MembersScreen() {
         try {
             const data = await getMembers();
             setMembers(data);
+            return true;
         } catch (err) {
             console.error(err);
+            return false;
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleRefresh = async () => {
+        const results = await Promise.all([loadMembers(), refreshTasks()]);
+        return results.every(Boolean);
     };
 
     const handleCreate = async (e: React.FormEvent) => {
@@ -120,7 +128,7 @@ export function MembersScreen() {
     };
 
     return (
-        <div className="pb-24">
+        <PullToRefresh onRefresh={handleRefresh} className="pb-24 min-h-[80vh]">
             {/* Header */}
             <div className="flex items-center gap-4 mb-6 pt-2">
                 <Link to="/" className="text-slate-400 hover:text-slate-600">
@@ -290,6 +298,6 @@ export function MembersScreen() {
                     ))
                 )}
             </div>
-        </div>
+        </PullToRefresh>
     );
 }

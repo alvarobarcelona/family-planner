@@ -85,7 +85,8 @@ interface TaskContextValue {
   updateTask: (id: string, input: CreateTaskInput, updateAll?: boolean) => Promise<void>;
   toggleTaskCompletion: (id: string) => Promise<void>;
   isLoading: boolean;
-  refreshTasks: () => Promise<void>;
+  /** Resolves to false on failure */
+  refreshTasks: () => Promise<boolean>;
   createdBy: CreatedBy[];
   // Member profile
   currentMemberId: string | null;
@@ -152,9 +153,11 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       const normalized = loadedTasks.map(t => ({ ...t, date: normalizeDate(t.date) }));
       setTasks(normalized);
       setMembers(loadedMembers);
+      return true;
     } catch (err) {
       console.error("Error cargando tareas", err);
       setError("No se han podido cargar las tareas");
+      return false;
     } finally {
       setIsLoading(false);
     }

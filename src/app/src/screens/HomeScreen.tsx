@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { buildUrl, logout } from "../api/tasksApi";
 import { useTaskStore } from "../store/useTaskStore";
 import { useModal } from "../context/ModalContext";
+import { useFamilyWallStore } from "../store/useFamilyWallStore";
 import { FamilyWall } from "../components/FamilyWall";
+import { PullToRefresh } from "../components/PullToRefresh";
 import { DonationScreen } from "./DonationScreen";
 
 type FilterAssigneeId = "all" | string;
@@ -15,6 +17,7 @@ export function HomeScreen() {
   const { confirm } = useModal();
   // Destructure refreshTasks
   const { tasksToday, tasksTomorrow, familyMembers, removeTask, toggleTaskCompletion, isLoading, refreshTasks } = useTaskStore();
+  const { refreshNotes } = useFamilyWallStore();
   const [selectedAssigneeId, setSelectedAssigneeId] =
     useState<FilterAssigneeId>("all");
   const [animatingTaskId, setAnimatingTaskId] = useState<string | null>(null);
@@ -57,34 +60,9 @@ export function HomeScreen() {
     };
   }, [refreshTasks]);
 
-  // Pull to Refresh Logic
-  const [pullStartPoint, setPullStartPoint] = useState(0);
-  const [pullChange, setPullChange] = useState(0);
-  const refreshThreshold = 150; // pixels to trigger refresh
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (window.scrollY === 0) {
-      setPullStartPoint(e.targetTouches[0].clientY);
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (pullStartPoint > 0 && window.scrollY === 0) {
-      const touchY = e.targetTouches[0].clientY;
-      const diff = touchY - pullStartPoint;
-      if (diff > 0) {
-        // Add resistance
-        setPullChange(diff < refreshThreshold ? diff : refreshThreshold + (diff - refreshThreshold) * 0.3);
-      }
-    }
-  };
-
-  const handleTouchEnd = async () => {
-    if (pullChange >= refreshThreshold) {
-      await refreshTasks();
-    }
-    setPullStartPoint(0);
-    setPullChange(0);
+  const handleRefresh = async () => {
+    const results = await Promise.all([refreshTasks(), refreshNotes()]);
+    return results.every(Boolean);
   };
 
   const filteredTasks = useMemo(() => {
@@ -110,30 +88,7 @@ export function HomeScreen() {
       {showDonation && (
         <DonationScreen onDismiss={() => setShowDonation(false)} />
       )}
-      <div
-        className="space-y-3 min-h-[80vh]"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* Pull to Refresh Indicator */}
-        <div
-          className="fixed top-0 left-0 right-0 flex justify-center items-center pointer-events-none transition-transform duration-200 z-50"
-          style={{
-            height: '50px',
-            transform: `translateY(${pullChange > 0 ? (pullChange - 50) : -50}px)`,
-            opacity: pullChange > 0 ? 1 : 0
-          }}
-        >
-          <div className="bg-white rounded-full shadow-md p-2">
-            {pullChange >= refreshThreshold ? (
-              <span className="animate-spin block text-indigo-600">↻</span>
-            ) : (
-              <span className={`text-gray-400 transform transition-transform ${pullChange > 50 ? 'rotate-180' : ''}`}>↓</span>
-            )}
-          </div>
-        </div>
-
+      <PullToRefresh onRefresh={handleRefresh} className="space-y-3 min-h-[80vh]">
         <header className="mt-1 mb-2">
           <div className="flex justify-between items-center mt-2">
             <h1 className="text-xl font-semibold">Hoy {new Date().toLocaleDateString()} {DayString}</h1>
@@ -573,7 +528,7 @@ export function HomeScreen() {
             </ul>
           )}
         </div>
-      </div>
+      </PullToRefresh>
     </>
 
   );

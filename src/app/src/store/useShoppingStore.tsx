@@ -18,7 +18,8 @@ interface ShoppingContextValue {
     deleteItem: (id: number) => Promise<void>;
     deleteFavorite: (id: number) => Promise<void>;
     deleteCompletedItems: () => Promise<void>;
-    refresh: () => Promise<void>;
+    /** Resolves to false on failure */
+    refresh: () => Promise<boolean>;
 }
 
 const ShoppingContext = createContext<ShoppingContextValue | undefined>(undefined);
@@ -39,9 +40,11 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
             ]);
             setItems(fetchedItems);
             setFavorites(fetchedFavorites);
+            return true;
         } catch (err) {
             console.error(err);
             setError("Error cargando la lista de la compra");
+            return false;
         } finally {
             setIsLoading(false);
         }

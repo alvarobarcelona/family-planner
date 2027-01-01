@@ -3,6 +3,7 @@ import {
     useContext,
     useState,
     useEffect,
+    useCallback,
     type ReactNode,
 } from "react";
 import { fetchNotes, createNote, deleteNoteApi, updateNoteApi } from "../api/familyWallApi";
@@ -24,6 +25,8 @@ interface FamilyWallContextValue {
     addNote: (content: string, authorId: string, color: string, imageUrl?: string) => Promise<void>;
     deleteNote: (id: string) => Promise<void>;
     updateNote: (id: string, newContent: string) => Promise<void>;
+    /** Resolves to false on failure */
+    refreshNotes: () => Promise<boolean>;
 }
 
 const FamilyWallContext = createContext<FamilyWallContextValue | undefined>(undefined);
@@ -33,23 +36,29 @@ export function FamilyWallProvider({ children }: { children: ReactNode }) {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // Initial fetch
-    useEffect(() => {
-        loadNotes();
-    }, []);
-
-    const loadNotes = async () => {
-        setIsLoading(true);
+    // showSpinner=false refreshes in the background, keeping the notes on screen
+    const loadNotes = useCallback(async (showSpinner = false) => {
+        if (showSpinner) setIsLoading(true);
+        setError(null);
         try {
             const data = await fetchNotes();
             setNotes(data);
+            return true;
         } catch (err) {
             console.error(err);
             setError("Failed to load notes");
+            return false;
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
+
+    const refreshNotes = useCallback(() => loadNotes(false), [loadNotes]);
+
+    // Initial fetch
+    useEffect(() => {
+        loadNotes(true);
+    }, [loadNotes]);
 
     const addNote = async (content: string, authorId: string, color: string, imageUrl?: string) => {
         const rotation = Math.random() * 6 - 3;
@@ -96,7 +105,7 @@ export function FamilyWallProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <FamilyWallContext.Provider value={{ notes, isLoading, error, addNote, deleteNote, updateNote }}>
+        <FamilyWallContext.Provider value={{ notes, isLoading, error, addNote, deleteNote, updateNote, refreshNotes }}>
             {children}
         </FamilyWallContext.Provider>
     );

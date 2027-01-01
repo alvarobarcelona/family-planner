@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
 import { useModal } from "../context/ModalContext";
+import { PullToRefresh } from "../components/PullToRefresh";
 
 type FilterAssigneeId = "all" | string;
 
@@ -21,7 +22,7 @@ function isTodayOrFuture(dateStr: string): boolean {
 export function CalendarScreen() {
   const navigate = useNavigate();
   const { confirm } = useModal();
-  const { tasks, familyMembers, removeTask, toggleTaskCompletion } = useTaskStore();
+  const { tasks, familyMembers, removeTask, toggleTaskCompletion, refreshTasks } = useTaskStore();
   const [selectedAssigneeId, setSelectedAssigneeId] =
     useState<FilterAssigneeId>("all");
   const [animatingTaskId, setAnimatingTaskId] = useState<string | null>(null);
@@ -136,7 +137,7 @@ export function CalendarScreen() {
   };
 
   return (
-    <div className="space-y-3">
+    <PullToRefresh onRefresh={refreshTasks} className="space-y-3 min-h-[80vh]">
       <header className="mt-1 mb-2 space-y-3">
         <h1 className="text-xl font-semibold">Lista de eventos</h1>
 
@@ -431,6 +432,6 @@ export function CalendarScreen() {
           </div>
         </button>
       )}
-    </div>
+    </PullToRefresh>
   );
 }
