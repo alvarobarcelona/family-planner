@@ -1,9 +1,13 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
 import { createMember, deleteMember, updateMember, getMembers } from "../api/membersApi";
 import { useModal } from "../context/ModalContext";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
+import { logout } from "../api/tasksApi";
 import { colorStyle } from "../utils/contrast";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 
@@ -24,6 +28,7 @@ const MEMBER_COLORS = [
 ];
 
 export function MembersScreen() {
+    const navigate = useNavigate();
     const { refreshTasks } = useTaskStore(); // We might need to refresh context? Actually better to re-fetch members in local state or push to store
     // Ideally useTaskStore should hold the members. For now let's modify store later to fetch.
     // We will manage local list here for CRUD, and then trigger store refresh.
@@ -130,19 +135,7 @@ export function MembersScreen() {
 
     return (
         <PullToRefresh onRefresh={handleRefresh} className="pb-24 min-h-[80vh]">
-            {/* Header */}
-            <div className="flex items-center gap-4 mb-6 pt-2">
-                <Link to="/" className="text-slate-400 hover:text-slate-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-                    </svg>
-                </Link>
-                <h1 className="text-2xl font-bold text-slate-800">Gestionar Familia</h1>
-            </div>
-
-            <div className="text-[10px] text-gray-400 font-mono">
-                Notificaciones: Subscribed={String(isSubscribed)}, Permission={permission}
-            </div>
+            <ScreenHeader title="Familia" onBack={() => navigate("/")} />
 
             {!isSubscribed && permission !== 'denied' && (
                 <div className="mb-3 bg-indigo-50 border border-indigo-100 rounded-lg p-2">
@@ -216,7 +209,7 @@ export function MembersScreen() {
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Nombre (ej. Mamá)"
-                            className="flex-1 bg-slate-300 focus:bg-white border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500"
+                            className="min-w-0 flex-1 bg-slate-300 focus:bg-white border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500"
                         />
                         <button
                             type="submit"
@@ -298,6 +291,13 @@ export function MembersScreen() {
                         </div>
                     ))
                 )}
+            </div>
+
+            <div className="mt-8 flex justify-center">
+                <Button variant="secondary" onClick={logout} className="inline-flex items-center gap-2">
+                    <Icon name="logout" className="w-5 h-5" />
+                    Cerrar sesión
+                </Button>
             </div>
         </PullToRefresh>
     );

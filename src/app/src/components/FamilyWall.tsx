@@ -2,6 +2,10 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useFamilyWallStore } from "../store/useFamilyWallStore";
 import { useTaskStore } from "../store/useTaskStore"; // To get family members
 import { useModal } from "../context/ModalContext";
+import { Button } from "./Button";
+import { EmptyState } from "./EmptyState";
+import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 
 /** Full-screen photo viewer. Closes on any tap, the ✕ button or Escape. */
 function PhotoViewer({ imageUrl, caption, onClose }: { imageUrl: string; caption?: string; onClose: () => void }) {
@@ -48,11 +52,11 @@ function PhotoViewer({ imageUrl, caption, onClose }: { imageUrl: string; caption
 }
 
 const NOTE_COLORS = [
-    { bg: "bg-yellow-200", border: "border-yellow-300" },
-    { bg: "bg-blue-200", border: "border-blue-300" },
-    { bg: "bg-green-200", border: "border-green-300" },
-    { bg: "bg-pink-200", border: "border-pink-300" },
-    { bg: "bg-purple-200", border: "border-purple-300" },
+    { label: "amarillo", bg: "bg-yellow-200", border: "border-yellow-300" },
+    { label: "azul", bg: "bg-blue-200", border: "border-blue-300" },
+    { label: "verde", bg: "bg-green-200", border: "border-green-300" },
+    { label: "rosa", bg: "bg-pink-200", border: "border-pink-300" },
+    { label: "morado", bg: "bg-purple-200", border: "border-purple-300" },
 ];
 
 export function FamilyWall() {
@@ -149,54 +153,26 @@ export function FamilyWall() {
 
     return (
         <div className="mb-6">
-            <div className="flex justify-between items-center mb-3 px-1">
-                <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                    📌 Tablón Familiar:
-                </h2>
+            <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-bold text-content">Tablón familiar</h2>
 
 
                 {!isAdding && (
-                    <button
-                        onClick={() => setIsAdding(true)}
-                        className="group relative overflow-hidden flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white active:scale-95 transition-transform duration-150"
-                        style={{
-                            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                            boxShadow: '0 4px 14px rgba(99, 102, 241, 0.45)',
-                            animation: 'buttonPulse 2.5s ease-in-out infinite',
-                        }}
-                    >
-                        {/* Shimmer always running */}
-                        <span
-                            className="absolute inset-0 pointer-events-none"
-                            style={{
-                                background: 'linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.22) 50%, transparent 65%)',
-                                backgroundSize: '250% 100%',
-                                animation: 'shimmer 2s linear infinite',
-                            }}
-                        />
-                        {/* Plus icon with bounce */}
-                        <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="w-3.5 h-3.5 animate-bounce"
-                            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
-                        >
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span className="relative">Nota</span>
-                    </button>
+                    <Button variant="secondary" onClick={() => setIsAdding(true)} className="inline-flex items-center gap-1.5">
+                        <Icon name="plus" className="w-5 h-5" />
+                        Nota
+                    </Button>
                 )}
             </div>
-           {/*  <div className="flex justify-between items-center mb-3 px-1">
-                <p>{familyMembers.map(m => m.name).join(', ')}</p>
-            </div> */}
 
             {/* Add Note Form */}
             {isAdding && (
                 <form onSubmit={handleAdd} className="bg-white p-3 rounded-xl border border-indigo-100 shadow-sm mb-4 animate-fadeIn">
                     <textarea
                         rows={3}
+                        aria-label="Texto de la nota"
                         placeholder="Escribe algo..."
-                        className={`w-full p-3 rounded-lg text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-none ${NOTE_COLORS[selectedColorIdx].bg}`}
+                        className={`w-full p-3 rounded-lg text-base mb-2 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-none ${NOTE_COLORS[selectedColorIdx].bg}`}
                         value={newNoteContent}
                         onChange={(e) => setNewNoteContent(e.target.value)}
                     />
@@ -207,6 +183,7 @@ export function FamilyWall() {
                             <button
                                 type="button"
                                 onClick={() => { setAttachedImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+                                aria-label="Quitar foto"
                                 className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 shadow-md hover:bg-red-600"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3">
@@ -217,15 +194,17 @@ export function FamilyWall() {
                     )}
 
                     <div className="flex justify-between items-center gap-2 flex-wrap">
-                        <div className="flex gap-2 items-center">
+                        <div className="flex flex-wrap gap-2 items-center">
                             {/* Color Picker */}
                             <div className="flex gap-1">
                                 {NOTE_COLORS.map((c, idx) => (
                                     <button
                                         key={idx}
                                         type="button"
+                                        aria-label={`Color ${c.label}`}
+                                        aria-pressed={selectedColorIdx === idx}
                                         onClick={() => setSelectedColorIdx(idx)}
-                                        className={`w-6 h-6 rounded-full border-2 ${c.bg} ${selectedColorIdx === idx ? 'border-slate-500 scale-110' : 'border-transparent hover:scale-105'} transition-all`}
+                                        className={`w-8 h-8 rounded-full border-2 ${c.bg} ${selectedColorIdx === idx ? 'border-slate-500 scale-110' : 'border-transparent hover:scale-105'} transition-all`}
                                     />
                                 ))}
                             </div>
@@ -244,7 +223,8 @@ export function FamilyWall() {
                             <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
-                                className="text-slate-400 hover:text-indigo-600 p-1 rounded-full hover:bg-slate-50 transition-colors"
+                                className="w-11 h-11 flex items-center justify-center text-content-muted hover:text-accent rounded-full hover:bg-surface-muted transition-colors"
+                                aria-label="Añadir foto"
                                 title="Añadir foto"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
@@ -259,7 +239,8 @@ export function FamilyWall() {
                             <select
                                 value={selectedAuthorId}
                                 onChange={(e) => setSelectedAuthorId(e.target.value)}
-                                className="text-xs bg-slate-300 border-none rounded-md py-1 pr-7 pl-2 text-slate-600 focus:ring-0 cursor-pointer"
+                                aria-label="Autor de la nota"
+                                className="min-h-11 text-base bg-surface border border-line-field rounded-xl pl-2 pr-7 text-content cursor-pointer"
                             >
                                 {familyMembers.map(m => (
                                     <option key={m.id} value={m.id}>{m.name}</option>
@@ -269,20 +250,12 @@ export function FamilyWall() {
                     </div>
 
                     <div className="flex justify-end gap-2 mt-2">
-                        <button
-                            type="button"
-                            onClick={() => { setIsAdding(false); setAttachedImage(null); }}
-                            className="text-xs text-slate-400 hover:text-slate-600 px-2 py-1"
-                        >
+                        <Button variant="text" onClick={() => { setIsAdding(false); setAttachedImage(null); }}>
                             Cancelar
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={(!newNoteContent.trim() && !attachedImage) || isSubmitting}
-                            className="text-xs bg-indigo-600 text-white px-4 py-1.5 rounded-lg font-medium disabled:opacity-50 flex items-center gap-2"
-                        >
-                            {isSubmitting ? 'Guardando...' : 'Pegar Nota'}
-                        </button>
+                        </Button>
+                        <Button type="submit" disabled={(!newNoteContent.trim() && !attachedImage) || isSubmitting}>
+                            {isSubmitting ? 'Guardando…' : 'Guardar nota'}
+                        </Button>
                     </div>
                 </form>
             )}
@@ -293,12 +266,7 @@ export function FamilyWall() {
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
                 </div>
             ) : notes.length === 0 ? (
-                <div
-                    onClick={() => setIsAdding(true)}
-                    className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center text-slate-400 text-sm cursor-pointer hover:border-indigo-200 hover:text-indigo-400 transition-colors"
-                >
-                    El tablón está vacío. ¡Deja la primera nota! 📝
-                </div>
+                <EmptyState message="El tablón está vacío. Deja aquí la primera nota." />
             ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {notes.map((note) => (
@@ -356,17 +324,17 @@ export function FamilyWall() {
                                 {note.content}
                             </p>
 
-                            <div className="mt-2 flex justify-between items-end opacity-60 text-[10px] font-medium uppercase tracking-wide">
+                            <div className="mt-1 -mb-2 -mr-2 flex justify-between items-center text-xs font-medium">
                                 <span>
                                     {familyMembers.find(m => m.id === note.authorId)?.name || 'Anónimo'}
                                 </span>
-                                <button
+                                <IconButton
+                                    icon="trash"
+                                    label="Quitar nota"
+                                    className="text-inherit [&_svg]:w-5 [&_svg]:h-5"
                                     onClick={(e) => { e.stopPropagation(); handleDelete(note.id); }}
-                                    aria-label="Quitar nota"
-                                    className="p-1"
-                                >
-                                    🗑️
-                                </button>
+                                    onKeyDown={(e) => e.stopPropagation()}
+                                />
                             </div>
                         </div>
                     ))}

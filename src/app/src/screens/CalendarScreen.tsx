@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { MemberFilter } from "../components/MemberFilter";
 import { useDeleteTask } from "../hooks/useDeleteTask";
 import { colorStyle } from "../utils/contrast";
@@ -140,9 +141,9 @@ export function CalendarScreen() {
 
   return (
     <PullToRefresh onRefresh={refreshTasks} className="space-y-3 min-h-[80vh]">
-      <header className="mt-1 mb-2 space-y-3">
-        <h1 className="text-xl font-semibold">Lista de eventos</h1>
+      <ScreenHeader title="Agenda" />
 
+      <div className="mb-2">
         {/* Search Bar */}
         <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -168,7 +169,7 @@ export function CalendarScreen() {
             </button>
           )}
         </div>
-      </header>
+      </div>
 
       {/* Filtros por miembro (igual que en Hoy) */}
       <MemberFilter members={familyMembers} value={selectedAssigneeId} onChange={setSelectedAssigneeId} />

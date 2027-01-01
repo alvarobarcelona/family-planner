@@ -113,8 +113,9 @@ export function EditTaskScreen() {
     run(() => updateTask(taskId!, toInput(values)), "No se ha podido actualizar la tarea");
 
   const deleteSingle = async () => {
-    if (await confirm("¿Borrar solo este evento?", { confirmText: "Borrar evento", confirmVariant: "danger" })) {
-      await run(() => removeTask(taskId!, false), "Error al borrar evento");
+    const message = seriesId ? "Se borrará solo este evento de la serie." : `Se borrará «${task?.title}».`;
+    if (await confirm(message, { title: "¿Borrar tarea?", confirmText: "Borrar", confirmVariant: "danger" })) {
+      await run(() => removeTask(taskId!, false), "No se ha podido borrar la tarea");
     }
   };
 
@@ -162,9 +163,9 @@ export function EditTaskScreen() {
                 type="button"
                 onClick={deleteSingle}
                 disabled={isSubmitting}
-                className="text-sm text-red-500 font-medium hover:text-red-700 hover:underline transition-all py-1"
+                className="min-h-11 px-4 text-base text-danger font-semibold hover:text-danger-hover hover:underline"
               >
-                Eliminar solo este evento
+                {seriesId ? "Borrar solo este evento" : "Borrar tarea"}
               </button>
             </div>
 

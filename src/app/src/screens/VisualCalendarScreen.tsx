@@ -2,8 +2,10 @@ import React, { useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { MemberFilter } from "../components/MemberFilter";
 import { colorStyle } from "../utils/contrast";
+import { capitalizeFirst } from "../utils/date";
 
 type ViewMode = "week" | "month" | "year";
 type FilterAssigneeId = "all" | string;
@@ -93,7 +95,7 @@ export function VisualCalendarScreen() {
             // Simple week range logic could go here, for now just Month Year of start date
             return `Semana del ${currentDate.toLocaleDateString("es-ES", { month: 'short', day: 'numeric' })}`;
         }
-        return currentDate.toLocaleDateString("es-ES", options);
+        return capitalizeFirst(currentDate.toLocaleDateString("es-ES", options));
     };
 
     // Swipe Logic
@@ -127,45 +129,9 @@ export function VisualCalendarScreen() {
 
     return (
         <PullToRefresh onRefresh={refreshTasks} className="space-y-3 h-full flex flex-col">
-            {/* Header */}
-            <header className="mt-1 mb-2 flex flex-col gap-3">
-                <div className="flex justify-between items-center">
-                    <h1 className="text-xl font-semibold capitalize text-slate-800">{getTitle()}</h1>
-                    <div className="flex items-center gap-1 bg-white border border-slate-200 shadow-sm rounded-xl p-1">
-                        <button
-                            onClick={handlePrev}
-                            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                            aria-label="Anterior"
-                        >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
-                            </svg>
-                        </button>
-                        <button
-                            onClick={handleToday}
-                            className={`relative px-3 py-1 text-xs font-bold rounded-lg transition-all duration-200 overflow-hidden
-                                ${todayFlash
-                                    ? "text-white bg-indigo-500 shadow-md shadow-indigo-300 scale-95"
-                                    : "text-slate-600 hover:text-indigo-600 hover:bg-indigo-50"
-                                }`}
-                        >
-                            {todayFlash && (
-                                <span className="absolute inset-0 rounded-lg animate-ping bg-indigo-400 opacity-40 pointer-events-none" />
-                            )}
-                            HOY
-                        </button>
-                        <button
-                            onClick={handleNext}
-                            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                            aria-label="Siguiente"
-                        >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
+            <ScreenHeader title={getTitle()} />
 
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
                 {/* View Switcher (Segmented Control) */}
                 <div className="flex bg-slate-100/80 backdrop-blur p-1 rounded-xl self-start shadow-inner border border-slate-200/60">
                     {(["week", "month", "year"] as ViewMode[]).map((mode) => (
@@ -174,16 +140,49 @@ export function VisualCalendarScreen() {
                             onClick={() => {
                                 setViewMode(mode);
                             }}
-                            className={`px-4 py-1.5 text-xs rounded-lg capitalize transition-all duration-200 ${viewMode === mode
+                            className={`px-3 py-1.5 text-xs rounded-lg transition-all duration-200 ${viewMode === mode
                                 ? "bg-white shadow-sm font-semibold text-indigo-600"
                                 : "text-slate-500 hover:text-slate-700 font-medium"
                                 }`}
                         >
-                            {mode === "week" ? "Semana" : mode === "month" ? "Mes" : "Agenda del año"}
+                            {mode === "week" ? "Semana" : mode === "month" ? "Mes" : "Año"}
                         </button>
                     ))}
                 </div>
-            </header>
+                <div className="flex items-center gap-1 bg-white border border-slate-200 shadow-sm rounded-xl p-1">
+                    <button
+                        onClick={handlePrev}
+                        className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        aria-label="Anterior"
+                    >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                    <button
+                        onClick={handleToday}
+                        className={`relative px-3 py-1 text-xs font-bold rounded-lg transition-all duration-200 overflow-hidden
+                            ${todayFlash
+                                ? "text-white bg-indigo-500 shadow-md shadow-indigo-300 scale-95"
+                                : "text-slate-600 hover:text-indigo-600 hover:bg-indigo-50"
+                            }`}
+                    >
+                        {todayFlash && (
+                            <span className="absolute inset-0 rounded-lg animate-ping bg-indigo-400 opacity-40 pointer-events-none" />
+                        )}
+                        HOY
+                    </button>
+                    <button
+                        onClick={handleNext}
+                        className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        aria-label="Siguiente"
+                    >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
 
             {/* Filters */}
             <MemberFilter members={familyMembers} value={selectedAssigneeId} onChange={setSelectedAssigneeId} />

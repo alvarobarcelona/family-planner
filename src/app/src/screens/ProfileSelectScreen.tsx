@@ -69,7 +69,7 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
           ) : familyMembers.length === 0 ? (
             <div className="col-span-2 text-slate-400 py-4 text-sm flex flex-col items-center gap-2">
               <p>No se han encontrado perfiles de familia.</p>
-              <p className="text-xs">Pulsa en "Continuar sin seleccionar perfil" y ve a <strong>Ajustes &gt; Miembros</strong> para crearlos.</p>
+              <p className="text-xs">Pulsa en "Continuar sin seleccionar perfil" y ve a <strong>Familia (el engranaje de la pantalla Hoy)</strong> para crearlos.</p>
             </div>
           ) : (
             familyMembers.map((member) => {

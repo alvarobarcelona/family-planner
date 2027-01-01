@@ -155,7 +155,7 @@ export function PullToRefresh({ onRefresh, children, className = "" }: PullToRef
             {hasError && (
                 <div
                     role="alert"
-                    className="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-red-50 text-red-700 border border-red-200 shadow-lg rounded-full px-4 py-2 text-sm font-medium text-center pointer-events-none"
+                    className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[90vw] bg-red-50 text-red-700 border border-red-200 shadow-lg rounded-full px-4 py-2 text-sm font-medium text-center pointer-events-none"
                 >
                     No se ha podido actualizar. Revisa tu conexión.
                 </div>

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useShoppingStore } from "../store/useShoppingStore";
 import { useModal } from "../context/ModalContext";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { IconButton } from "../components/IconButton";
 
 const CATEGORIES = [
     { id: "all", label: "Todos", icon: "🛒" },
@@ -138,23 +140,12 @@ function ShoppingListScreenContent() {
             <PullToRefresh onRefresh={refresh}>
                 <div className="flex flex-col min-h-full">
 
-                    <div className="mb-6 flex justify-between items-start">
-                        <div>
-                            <h1 className="text-3xl font-bold text-slate-800 mb-2">Lista de la Compra</h1>
-                        </div>
-
-                        {activeItems.length > 0 && (
-                            <button
-                                onClick={handleShare}
-                                className="p-2 bg-indigo-50 text-indigo-600 rounded-xl hover:bg-indigo-100 transition-colors"
-                                title="Compartir lista pendiente"
-                            >
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
-                                </svg>
-                            </button>
+                    <ScreenHeader
+                        title="Lista de la compra"
+                        actions={activeItems.length > 0 && (
+                            <IconButton icon="share" label="Compartir lista pendiente" onClick={handleShare} />
                         )}
-                    </div>
+                    />
 
                     {/* Add Item Form */}
                     <form onSubmit={handleAddSubmit} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6 relative">

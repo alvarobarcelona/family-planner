@@ -15,3 +15,13 @@ export function addDays(d: Date, days: number): Date {
 export function isDateStr(value: string | null): value is string {
   return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
+
+/** First letter in upper case; the rest stays as Spanish writes it ("Enero de 2027"). */
+export function capitalizeFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "Viernes, 1 de enero" */
+export function formatDayTitle(d: Date): string {
+  return capitalizeFirst(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }));
+}
