@@ -2231,7 +2231,11 @@ initDb()
         const result = await pool.query(
           `
       UPDATE tasks
-      SET title = $1, date = $2, end_date = $3, time_label = $4, end_time = $5, priority = $6, recurrence = $7, description = $8, assignees = $9, days_of_week = $10, duration_weeks = $11, notification_time = $12, color = $13, is_completed = $14, created_by = COALESCE($15, created_by), created_at = COALESCE($16, created_at), recurrence_interval = $19, recurrence_end_date = $20, recurrence_count = $21, is_private = COALESCE($22, is_private),
+      SET title = $1, date = $2, end_date = $3, time_label = $4, end_time = $5, priority = $6, recurrence = $7, description = $8, assignees = $9, days_of_week = $10, duration_weeks = $11, notification_time = $12, color = $13, is_completed = COALESCE($14, is_completed), created_by = COALESCE($15, created_by), created_at = COALESCE($16, created_at),
+          recurrence_interval = CASE WHEN $23::boolean THEN $19 ELSE recurrence_interval END,
+          recurrence_end_date = CASE WHEN $23::boolean THEN $20 ELSE recurrence_end_date END,
+          recurrence_count = CASE WHEN $23::boolean THEN $21 ELSE recurrence_count END,
+          is_private = COALESCE($22, is_private),
           notification_sent = CASE
             WHEN date IS DISTINCT FROM $2
               OR time_label IS DISTINCT FROM $4
@@ -2265,6 +2269,9 @@ initDb()
             (req.body as any).recurrenceEndDate ?? null,
             (req.body as any).recurrenceCount ?? null,
             isPrivate ?? null,
+            // El formulario siempre envía el intervalo; marcar como hecha, no.
+            // Sin él se conserva la repetición guardada.
+            (req.body as any).recurrenceInterval !== undefined,
           ],
         );
 
@@ -2292,6 +2299,9 @@ initDb()
           isCompleted: row.is_completed ?? undefined,
           createdBy: row.created_by ?? undefined,
           createdAt: row.created_at ?? undefined,
+          recurrenceInterval: row.recurrence_interval ?? undefined,
+          recurrenceEndDate: row.recurrence_end_date ?? undefined,
+          recurrenceCount: row.recurrence_count ?? undefined,
           isPrivate: row.is_private ?? false,
           createdByMemberId: row.created_by_member_id ?? undefined,
         };
