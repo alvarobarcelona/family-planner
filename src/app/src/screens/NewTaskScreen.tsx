@@ -11,6 +11,7 @@ import {
   type TaskFormValues,
 } from "../components/taskFormValues";
 import { TaskForm } from "../components/TaskForm";
+import { ScreenHeader } from "../components/ScreenHeader";
 
 const LAST_NOTIFICATION_KEY = "last_notification_time";
 
@@ -79,11 +80,8 @@ export function NewTaskScreen() {
   };
 
   return (
-    <div className="max-w-xl mx-auto p-4 pb-24 space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-slate-900">Nueva tarea</h1>
-        <p className="text-sm text-slate-500 mt-1">Añade algo nuevo al plan de la familia</p>
-      </header>
+    <div className="max-w-xl mx-auto min-h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:min-h-0 flex flex-col">
+      <ScreenHeader title="Nueva tarea" onBack={goBack} showProfile={false} />
 
       <TaskForm
         initialValues={initialValues}

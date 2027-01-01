@@ -11,6 +11,8 @@ import {
   type TaskFormValues,
 } from "../components/taskFormValues";
 import { TaskForm } from "../components/TaskForm";
+import { Button } from "../components/Button";
+import { ScreenHeader } from "../components/ScreenHeader";
 
 function taskToFormValues(task: Task, allTasks: Task[]): TaskFormValues {
   let date = task.date;
@@ -138,11 +140,8 @@ export function EditTaskScreen() {
   };
 
   return (
-    <div className="max-w-xl mx-auto p-4 pb-24 space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-slate-900">Editar tarea</h1>
-        <p className="text-sm text-slate-500 mt-1">Modifica los detalles de este evento</p>
-      </header>
+    <div className="max-w-xl mx-auto min-h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:min-h-0 flex flex-col">
+      <ScreenHeader title="Editar tarea" onBack={goBack} showProfile={false} />
 
       <TaskForm
         key={taskId}
@@ -158,50 +157,30 @@ export function EditTaskScreen() {
         initiallyExpanded={hasAdvancedValues(initialValues)}
         renderExtraActions={(values) => (
           <>
-            <div className="col-span-2 flex justify-center mt-2">
-              <button
-                type="button"
-                onClick={deleteSingle}
-                disabled={isSubmitting}
-                className="min-h-11 px-4 text-base text-danger font-semibold hover:text-danger-hover hover:underline"
-              >
-                {seriesId ? "Borrar solo este evento" : "Borrar tarea"}
-              </button>
-            </div>
+            <Button variant="text" onClick={deleteSingle} disabled={isSubmitting} className="self-center text-danger">
+              {seriesId ? "Borrar solo este evento" : "Borrar tarea"}
+            </Button>
 
-            {task?.seriesId && (
-              <div className="col-span-2 mt-2 space-y-4 bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-sm border-dashed">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Afectar a toda la serie</p>
+            {seriesId && (
+              <section aria-labelledby="series-heading" className="bg-surface p-4 rounded-2xl border border-line space-y-3">
+                <h2 id="series-heading" className="text-base font-semibold text-content">
+                  Toda la serie
                   {seriesCount !== null && (
-                    <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-1 rounded-full shadow-sm">
-                      <div className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-pulse" />
-                      <span className="text-[10px] font-bold text-slate-600 uppercase">
-                        {seriesCount} {seriesCount === 1 ? "evento" : "eventos"}
-                      </span>
-                    </div>
+                    <span className="font-medium text-content-muted">
+                      {" "}
+                      · {seriesCount} {seriesCount === 1 ? "evento" : "eventos"}
+                    </span>
                   )}
-                </div>
-
+                </h2>
                 <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={deleteSeries}
-                    disabled={isSubmitting}
-                    className="rounded-xl bg-red-50 border border-red-100 text-red-600 py-3 text-xs font-bold hover:bg-red-100 active:scale-95 transition-all"
-                  >
-                    Borrar Serie
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => saveSeries(values)}
-                    disabled={isSubmitting}
-                    className="rounded-xl bg-slate-700 text-white py-3 text-xs font-bold hover:bg-slate-600 shadow-md active:scale-95 transition-all"
-                  >
-                    Guardar Serie
-                  </button>
+                  <Button variant="secondary" onClick={deleteSeries} disabled={isSubmitting} className="text-danger">
+                    Borrar serie
+                  </Button>
+                  <Button variant="secondary" onClick={() => saveSeries(values)} disabled={isSubmitting}>
+                    Guardar serie
+                  </Button>
                 </div>
-              </div>
+              </section>
             )}
           </>
         )}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Routes, Route, NavLink } from "react-router-dom";
+import { Routes, Route, NavLink, useLocation } from "react-router-dom";
 import { HomeScreen } from "./screens/HomeScreen";
 import { AdminScreen } from "./screens/AdminScreen";
 import { LoginScreen } from "./screens/LoginScreen";
@@ -25,6 +25,9 @@ function AppContent() {
   const [showProfileSelect, setShowProfileSelect] = useState(false);
   const openProfileSelect = useCallback(() => setShowProfileSelect(true), []);
 
+  // Creating or editing a task has its own bar with the save button
+  const isTaskForm = /^\/(new|edit)(\/|$)/.test(useLocation().pathname);
+
   return (
     <ProfileSwitcherContext.Provider value={openProfileSelect}>
     <div className="min-h-screen text-slate-900 flex flex-col relative">
@@ -33,8 +36,8 @@ function AppContent() {
         <ProfileSelectScreen onSelected={() => setShowProfileSelect(false)} onClose={() => setShowProfileSelect(false)} />
       )}
 
-      <main className="flex-1 w-full mx-auto px-4 pt-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-36 pb-[calc(9rem+env(safe-area-inset-bottom))] max-w-md md:max-w-4xl lg:max-w-6xl transition-all duration-300">
-        <nav className="fixed bottom-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[95%] md:w-[60%] md:max-w-lg bg-white/95 backdrop-blur-xl border border-line shadow-float rounded-2xl z-40 transition-all duration-300">
+      <main className={`flex-1 w-full mx-auto px-4 pt-4 pt-[calc(1rem+env(safe-area-inset-top))] max-w-md md:max-w-4xl lg:max-w-6xl ${isTaskForm ? "" : "pb-36 pb-[calc(9rem+env(safe-area-inset-bottom))]"}`}>
+        {!isTaskForm && <nav className="fixed bottom-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[95%] md:w-[60%] md:max-w-lg bg-white/95 backdrop-blur-xl border border-line shadow-float rounded-2xl z-40 transition-all duration-300">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.5rem_minmax(0,1fr)_minmax(0,1fr)] items-end justify-items-center py-2 px-1 h-[4.5rem]">
 
             {/* 1. Home */}
@@ -121,7 +124,7 @@ function AppContent() {
               )}
             </NavLink>
           </div>
-        </nav>
+        </nav>}
 
         <Routes>
           <Route path="/" element={<HomeScreen />} />
@@ -147,7 +150,6 @@ import { ModalProvider } from "./context/ModalContext";
 // ... AppContent component remains the same
 
 // ... imports remain the same
-import { useLocation } from "react-router-dom";
 
 // ... AppContent component remains the same
 

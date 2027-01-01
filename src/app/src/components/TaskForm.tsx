@@ -1,18 +1,20 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTaskStore, type Priority, type Recurrence } from "../store/useTaskStore";
 import { advancedSummary, notificationOptions, type TaskFormValues } from "./taskFormValues";
 import { nextEndTime } from "../utils/time";
 import { addDays, toLocalDateStr } from "../utils/date";
 import { colorStyle } from "../utils/contrast";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
 
 const weekdays = [
-  { value: 1, label: "L" },
-  { value: 2, label: "M" },
-  { value: 3, label: "X" },
-  { value: 4, label: "J" },
-  { value: 5, label: "V" },
-  { value: 6, label: "S" },
-  { value: 7, label: "D" },
+  { value: 1, label: "L", name: "Lunes" },
+  { value: 2, label: "M", name: "Martes" },
+  { value: 3, label: "X", name: "Miércoles" },
+  { value: 4, label: "J", name: "Jueves" },
+  { value: 5, label: "V", name: "Viernes" },
+  { value: 6, label: "S", name: "Sábado" },
+  { value: 7, label: "D", name: "Domingo" },
 ];
 
 const colorOptions = [
@@ -29,6 +31,8 @@ const colorOptions = [
   { value: "#64748b", label: "Gris" },
 ];
 
+const TITLE_REQUIRED = "Falta el título";
+
 const quickTimes = ["09:00", "14:00", "17:00"];
 
 /** Hoy, Mañana and the next Saturday that isn't today or tomorrow. */
@@ -43,12 +47,14 @@ function quickDates(): { label: string; value: string }[] {
   ];
 }
 
-const inputClass =
-  "w-full rounded-xl border-slate-200 bg-slate-300 px-3 py-2.5 text-sm focus:border-slate-900 focus:bg-white focus:ring-0 transition-all";
-const labelClass = "block text-xs font-medium text-slate-500 uppercase tracking-wide";
+// text-base: with a smaller size iOS zooms in when the field gets the focus
+const fieldClass =
+  "min-h-11 rounded-xl border border-line-field bg-surface px-3 py-2 text-base text-content disabled:bg-surface-muted disabled:text-content-muted disabled:border-line";
+const inputClass = `w-full min-w-0 ${fieldClass}`;
+const labelClass = "block text-sm font-semibold text-content";
 const chipClass = (active: boolean) =>
-  `px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-    active ? "bg-slate-900 text-white" : "bg-slate-300 text-slate-700 hover:bg-slate-400"
+  `min-h-11 px-3.5 rounded-full border text-sm font-semibold transition-colors ${
+    active ? "bg-slate-800 border-slate-800 text-white" : "bg-surface border-line text-content hover:bg-surface-muted"
   }`;
 
 function Chevron({ open = false }: { open?: boolean }) {
@@ -78,7 +84,7 @@ function MemberPicker({
   className: string;
 }) {
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div role="group" aria-label={label} className={`space-y-2 ${className}`}>
       <span className={labelClass}>{label}</span>
       <div className="flex flex-wrap gap-2">
         {members.map((m) => {
@@ -87,20 +93,18 @@ function MemberPicker({
             <button
               key={m.id}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelect(m.id)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-full border transition-all ${
-                isSelected
-                  ? "bg-slate-900 text-white border-slate-900 shadow-md scale-105"
-                  : "bg-slate-100 text-slate-600 border-transparent hover:bg-slate-200"
-              }`}
+              className={`inline-flex items-center gap-2 pl-2 ${chipClass(isSelected)}`}
             >
-              <div
+              <span
+                aria-hidden="true"
                 className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
                 style={colorStyle(m.color || "#94a3b8")}
               >
                 {m.name.charAt(0).toUpperCase()}
-              </div>
-              <span className="text-sm font-medium">{m.name}</span>
+              </span>
+              {m.name}
             </button>
           );
         })}
@@ -141,16 +145,21 @@ export function TaskForm({
   const [values, setValues] = useState<TaskFormValues>(initialValues);
   const [showAdvanced, setShowAdvanced] = useState(initiallyExpanded);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
 
-  const set = <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) =>
+  const set = <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) => {
+    setValidationError(null);
     setValues((prev) => ({ ...prev, [key]: value }));
+  };
 
   const changeStartTime = (time: string) =>
     setValues((prev) => ({ ...prev, time, endTime: nextEndTime(prev.time, prev.endTime, time) }));
 
   // An end date before the new start date is no longer valid
-  const changeDate = (date: string) =>
+  const changeDate = (date: string) => {
+    setValidationError(null);
     setValues((prev) => ({ ...prev, date, endDate: prev.endDate && prev.endDate < date ? "" : prev.endDate }));
+  };
 
   const toggleCustomDay = (day: number) =>
     setValues((prev) => ({
@@ -162,30 +171,43 @@ export function TaskForm({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!values.title.trim()) return setValidationError("El título es obligatorio");
-    if (!values.assigneeId) return setValidationError("Por favor, selecciona a quién asignar la tarea");
-    if (showCreatedBy && !values.createdBy) return setValidationError("Por favor, selecciona quién crea la tarea");
+    if (!values.title.trim()) {
+      titleRef.current?.focus();
+      return setValidationError(TITLE_REQUIRED);
+    }
+    if (!values.date) return setValidationError("Falta la fecha");
+    if (!values.assigneeId) return setValidationError("Elige a quién asignar la tarea");
+    if (showCreatedBy && !values.createdBy) return setValidationError("Elige quién crea la tarea");
     setValidationError(null);
     onSubmit(values);
   };
 
   const v = values;
   const shownError = validationError ?? error;
+  const missingTitle = validationError === TITLE_REQUIRED;
   const summary = advancedSummary(v);
   const isWeekly = v.recurrence === "WEEKLY" || v.recurrence === "CUSTOM_WEEKLY";
 
   return (
-    <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-x-4 gap-y-5">
+    <form
+      onSubmit={handleSubmit}
+      // scroll margin: a focused field must not end up behind the save bar
+      className="flex-1 flex flex-col gap-5 [&_:is(input,select,textarea,button)]:scroll-mb-32"
+    >
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5">
       {/* Title */}
       <div className="col-span-2 space-y-1.5">
-        <label className="block text-sm font-medium text-slate-700" htmlFor="title">
+        <label className={labelClass} htmlFor="title">
           Título
         </label>
         <input
           id="title"
           type="text"
-          className="w-full rounded-xl border-slate-200 bg-slate-300 px-3 py-3 text-base focus:border-slate-900 focus:bg-white focus:ring-0 transition-all"
-          placeholder="Ej: Pediatra Leo, Reunión guardería..."
+          ref={titleRef}
+          className={inputClass}
+          placeholder="Ej.: Pediatra Leo"
+          aria-invalid={missingTitle}
+          aria-describedby={missingTitle ? "form-error" : undefined}
           value={v.title}
           onChange={(e) => set("title", e.target.value)}
         />
@@ -199,7 +221,7 @@ export function TaskForm({
         <input id="date" type="date" className={inputClass} value={v.date} onChange={(e) => changeDate(e.target.value)} />
         <div className="flex flex-wrap gap-2 mt-2">
           {quickDates().map((d) => (
-            <button key={d.label} type="button" onClick={() => changeDate(d.value)} className={chipClass(v.date === d.value)}>
+            <button key={d.label} type="button" aria-pressed={v.date === d.value} onClick={() => changeDate(d.value)} className={chipClass(v.date === d.value)}>
               {d.label}
             </button>
           ))}
@@ -209,22 +231,22 @@ export function TaskForm({
       {/* Time */}
       <div className="col-span-2 sm:col-span-1 space-y-1.5">
         <label className={labelClass} htmlFor="time">
-          Hora <span className="text-slate-400 font-normal normal-case">(opcional)</span>
+          Hora <span className="text-content-muted font-normal">(opcional)</span>
         </label>
         <div className="flex gap-2 items-center">
           <input
             id="time"
             type="time"
-            className={`${inputClass} px-2`}
+            className={inputClass}
             value={v.time}
             onChange={(e) => changeStartTime(e.target.value)}
           />
-          <span className="text-slate-400 font-bold">-</span>
+          <span aria-hidden="true" className="text-content-muted">–</span>
           <input
             id="endTime"
             type="time"
             aria-label="Hora de fin"
-            className={`${inputClass} px-2 disabled:opacity-50`}
+            className={inputClass}
             value={v.endTime}
             onChange={(e) => set("endTime", e.target.value)}
             disabled={!v.time}
@@ -232,7 +254,7 @@ export function TaskForm({
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
           {quickTimes.map((t) => (
-            <button key={t} type="button" onClick={() => changeStartTime(t)} className={chipClass(v.time === t)}>
+            <button key={t} type="button" aria-pressed={v.time === t} onClick={() => changeStartTime(t)} className={chipClass(v.time === t)}>
               {t}
             </button>
           ))}
@@ -263,11 +285,11 @@ export function TaskForm({
           type="button"
           onClick={() => setShowAdvanced((s) => !s)}
           aria-expanded={showAdvanced}
-          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors text-left"
+          className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line bg-surface hover:bg-surface-muted transition-colors text-left"
         >
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-700">Más opciones</p>
-            <p className="text-xs text-slate-500 truncate">
+            <p className="text-base font-semibold text-content">Más opciones</p>
+            <p className="text-sm text-content-muted truncate">
               {summary.length > 0 ? summary.join(" · ") : "Notas, recordatorio, repetición, color…"}
             </p>
           </div>
@@ -287,8 +309,10 @@ export function TaskForm({
             <textarea
               id="description"
               rows={2}
-              className="w-full rounded-xl border-slate-200 bg-slate-300 px-3 py-2.5 text-base focus:border-slate-900 focus:bg-white focus:ring-0 transition-all resize-y"
-              placeholder="Detalles adicionales..."
+              // Browsers only bring the caret line into view, which leaves the rest behind the save bar
+              onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })}
+              className={`${inputClass} resize-y`}
+              placeholder="Detalles adicionales"
               value={v.description}
               onChange={(e) => set("description", e.target.value)}
             />
@@ -302,7 +326,7 @@ export function TaskForm({
             <div className="relative">
               <select
                 id="notification"
-                className={`${inputClass} appearance-none disabled:opacity-50`}
+                className={`${inputClass} appearance-none pr-10`}
                 value={v.notificationTime}
                 onChange={(e) => set("notificationTime", Number(e.target.value))}
                 disabled={!v.time}
@@ -317,13 +341,13 @@ export function TaskForm({
                 <Chevron />
               </div>
             </div>
-            {!v.time && <p className="text-xs text-amber-500">⚠️ Selecciona una hora para activar recordatorios</p>}
+            {!v.time && <p className="text-sm text-content-muted">Pon una hora para poder activar el recordatorio.</p>}
           </div>
 
           {/* End Date */}
           <div className="col-span-2 sm:col-span-1 space-y-1.5">
             <label className={labelClass} htmlFor="endDate">
-              Fecha fin <span className="text-slate-400 font-normal normal-case">(varios días)</span>
+              Fecha fin <span className="text-content-muted font-normal">(varios días)</span>
             </label>
             <input
               id="endDate"
@@ -336,22 +360,23 @@ export function TaskForm({
           </div>
 
           {/* Priority */}
-          <div className="col-span-2 space-y-2">
+          <div role="group" aria-label="Prioridad" className="col-span-2 space-y-2">
             <span className={labelClass}>Prioridad</span>
             <div className="flex gap-2">
               {(
                 [
-                  ["LOW", "🟢 Baja", "bg-green-100 text-green-700 border-green-300 ring-2 ring-green-100/50"],
-                  ["MEDIUM", "🟡 Media", "bg-amber-100 text-amber-700 border-amber-300 ring-2 ring-amber-100/50"],
-                  ["HIGH", "🔴 Alta", "bg-red-100 text-red-700 border-red-300 ring-2 ring-red-100/50"],
+                  ["LOW", "Baja", "bg-green-100 text-green-800 border-green-700"],
+                  ["MEDIUM", "Media", "bg-amber-100 text-amber-800 border-amber-700"],
+                  ["HIGH", "Alta", "bg-red-100 text-red-800 border-red-700"],
                 ] as [Priority, string, string][]
               ).map(([p, label, activeColors]) => (
                 <button
                   key={p}
                   type="button"
+                  aria-pressed={v.priority === p}
                   onClick={() => set("priority", p)}
-                  className={`flex-1 py-2 px-3 rounded-xl border text-sm font-semibold transition-all ${
-                    v.priority === p ? activeColors : "bg-slate-100 text-slate-600 border-transparent hover:bg-slate-200"
+                  className={`flex-1 min-h-11 px-3 rounded-xl border text-base font-semibold transition-colors ${
+                    v.priority === p ? activeColors : "bg-surface text-content border-line hover:bg-surface-muted"
                   }`}
                 >
                   {label}
@@ -361,15 +386,15 @@ export function TaskForm({
           </div>
 
           {/* Recurrence */}
-          <div className="col-span-2 space-y-3 bg-slate-300 p-4 rounded-xl border border-slate-100">
+          <div className="col-span-2 space-y-4 bg-surface p-4 rounded-2xl border border-line">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="recurrence">
+              <label className={labelClass} htmlFor="recurrence">
                 Repetición
               </label>
               <div className="relative">
                 <select
                   id="recurrence"
-                  className="w-full appearance-none rounded-xl border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-slate-900 focus:ring-0 transition-all"
+                  className={`${inputClass} appearance-none pr-10`}
                   value={v.recurrence}
                   onChange={(e) => {
                     const recurrence = e.target.value as Recurrence;
@@ -393,15 +418,17 @@ export function TaskForm({
               <div className="space-y-4 animate-fadeIn">
                 {/* Interval */}
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-slate-600">Cada</span>
+                  <label htmlFor="interval" className="text-base text-content">Cada</label>
                   <input
+                    id="interval"
                     type="number"
                     min="1"
-                    className="w-20 rounded-xl border-slate-200 bg-white px-3 py-2 text-center text-sm focus:border-slate-900 focus:ring-0"
+                    inputMode="numeric"
+                    className={`w-20 text-center ${fieldClass}`}
                     value={v.recurrenceInterval}
                     onChange={(e) => set("recurrenceInterval", Math.max(1, parseInt(e.target.value) || 1))}
                   />
-                  <span className="text-sm text-slate-600">
+                  <span className="text-base text-content">
                     {v.recurrence === "DAILY" && (v.recurrenceInterval === 1 ? "día" : "días")}
                     {isWeekly && (v.recurrenceInterval === 1 ? "semana" : "semanas")}
                     {v.recurrence === "MONTHLY" && (v.recurrenceInterval === 1 ? "mes" : "meses")}
@@ -411,21 +438,23 @@ export function TaskForm({
 
                 {/* Weekdays */}
                 {isWeekly && (
-                  <div className="space-y-2">
+                  <div role="group" aria-label="Días de la semana" className="space-y-2">
                     <span className={labelClass}>Días de la semana</span>
-                    <div className="flex gap-2 flex-wrap">
+                    <div className="grid grid-cols-7 gap-1 max-w-sm">
                       {weekdays.map((d) => {
                         const isActive = v.customDays.includes(d.value);
                         return (
                           <button
                             key={d.value}
                             type="button"
+                            aria-label={d.name}
+                            aria-pressed={isActive}
                             onClick={() => toggleCustomDay(d.value)}
                             className={
-                              "w-9 h-9 rounded-full text-xs font-bold transition-all " +
+                              "h-11 w-full rounded-xl border text-base font-semibold transition-colors " +
                               (isActive
-                                ? "bg-slate-900 text-white shadow-md scale-105"
-                                : "bg-white text-slate-600 border border-slate-200 hover:border-slate-300")
+                                ? "bg-slate-800 border-slate-800 text-white"
+                                : "bg-surface border-line text-content hover:bg-surface-muted")
                             }
                           >
                             {d.label}
@@ -434,27 +463,27 @@ export function TaskForm({
                       })}
                     </div>
                     {v.customDays.length === 0 && (
-                      <p className="text-xs text-slate-400">Si no seleccionas ninguno, se usará el día de la fecha de inicio.</p>
+                      <p className="text-sm text-content-muted">Si no seleccionas ninguno, se usará el día de la fecha de inicio.</p>
                     )}
                   </div>
                 )}
 
-                <div className="h-px bg-slate-400" />
+                <div className="h-px bg-line" />
 
                 {/* End condition */}
-                <div className="space-y-2">
+                <div role="group" aria-label="Finaliza" className="space-y-1">
                   <span className={labelClass}>Finaliza</span>
-                  <div className="flex flex-col gap-2">
-                    <label className="flex items-center gap-2 cursor-pointer">
+                  <div className="flex flex-col gap-1">
+                    <label className="flex items-center gap-2 min-h-11 cursor-pointer">
                       <input
                         type="radio"
                         name="endCondition"
-                        className="text-slate-900 focus:ring-slate-900"
+                        className="w-5 h-5 accent-accent"
                         checked={v.recurrenceEndCondition === "NEVER"}
                         onChange={() => set("recurrenceEndCondition", "NEVER")}
                       />
-                      <span className="text-sm text-slate-700">Nunca</span>
-                      <span className="text-[11px] text-slate-400 italic">
+                      <span className="text-base text-content">Nunca</span>
+                      <span className="text-sm text-content-muted">
                         {v.recurrence === "DAILY" && "(máx. 30 eventos)"}
                         {v.recurrence === "WEEKLY" && v.customDays.length === 0 && "(máx. 12 eventos)"}
                         {isWeekly && v.customDays.length > 0 && "(máx. 52 semanas)"}
@@ -464,19 +493,20 @@ export function TaskForm({
                     </label>
 
                     <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-2 cursor-pointer shrink-0">
+                      <label className="flex items-center gap-2 min-h-11 cursor-pointer shrink-0">
                         <input
                           type="radio"
                           name="endCondition"
-                          className="text-slate-900 focus:ring-slate-900"
+                          className="w-5 h-5 accent-accent"
                           checked={v.recurrenceEndCondition === "DATE"}
                           onChange={() => set("recurrenceEndCondition", "DATE")}
                         />
-                        <span className="text-sm text-slate-700">El día</span>
+                        <span className="text-base text-content">El día</span>
                       </label>
                       <input
                         type="date"
-                        className="flex-1 rounded-lg border-slate-200 bg-white px-2 py-1.5 text-sm focus:border-slate-900 focus:ring-0 disabled:opacity-50"
+                        aria-label="Último día de la serie"
+                        className={inputClass}
                         disabled={v.recurrenceEndCondition !== "DATE"}
                         value={v.recurrenceEndDate}
                         onChange={(e) => set("recurrenceEndDate", e.target.value)}
@@ -485,26 +515,27 @@ export function TaskForm({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-2 cursor-pointer shrink-0">
+                      <label className="flex items-center gap-2 min-h-11 cursor-pointer shrink-0">
                         <input
                           type="radio"
                           name="endCondition"
-                          className="text-slate-900 focus:ring-slate-900"
+                          className="w-5 h-5 accent-accent"
                           checked={v.recurrenceEndCondition === "COUNT"}
                           onChange={() => set("recurrenceEndCondition", "COUNT")}
                         />
-                        <span className="text-sm text-slate-700">Después de</span>
+                        <span className="text-base text-content">Después de</span>
                       </label>
                       <input
                         type="number"
                         min="1"
-                        className="w-20 rounded-lg border-slate-200 bg-white px-2 py-1.5 text-center text-sm focus:border-slate-900 focus:ring-0 disabled:opacity-50"
+                        inputMode="numeric"
+                        aria-label="Número de repeticiones"
+                        className={`w-20 text-center ${fieldClass}`}
                         disabled={v.recurrenceEndCondition !== "COUNT"}
                         value={v.recurrenceCount || ""}
                         onChange={(e) => set("recurrenceCount", parseInt(e.target.value) || undefined)}
-                        placeholder="#"
                       />
-                      <span className="text-sm text-slate-600">
+                      <span className="text-base text-content">
                         {v.recurrence === "WEEKLY" && v.customDays.length > 0
                           ? v.recurrenceCount === 1 ? "semana" : "semanas"
                           : v.recurrenceCount === 1 ? "vez" : "veces"}
@@ -517,25 +548,23 @@ export function TaskForm({
           </div>
 
           {/* Color */}
-          <div className="col-span-2 space-y-2">
-            <span className={labelClass}>Etiqueta de color</span>
-            <div className="flex flex-wrap gap-3">
+          <div role="group" aria-label="Color" className="col-span-2 space-y-2">
+            <span className={labelClass}>Color</span>
+            <div className="flex flex-wrap gap-2">
               {colorOptions.map((c) => (
                 <button
                   key={c.value || "default"}
                   type="button"
+                  aria-pressed={v.color === c.value}
                   onClick={() => set("color", c.value)}
-                  className={
-                    "w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all shadow-sm " +
-                    (v.color === c.value
-                      ? "border-slate-900 scale-110 ring-2 ring-slate-100"
-                      : "border-transparent hover:scale-105 hover:shadow-md")
-                  }
-                  style={{ backgroundColor: c.value || "#f1f5f9" }}
+                  className={`w-11 h-11 rounded-full border-4 border-white flex items-center justify-center ${
+                    v.color === c.value ? "ring-2 ring-slate-800" : "ring-1 ring-line"
+                  }`}
+                  style={colorStyle(c.value || "#e2e8f0")}
                   title={c.label}
                   aria-label={c.label}
                 >
-                  {v.color === c.value && <span className="text-xs text-white drop-shadow-md">✓</span>}
+                  {v.color === c.value && <Icon name="check" className="w-5 h-5" />}
                 </button>
               ))}
             </div>
@@ -546,74 +575,52 @@ export function TaskForm({
             <div className="col-span-2">
               <button
                 type="button"
+                role="switch"
+                aria-checked={v.isPrivate}
+                aria-label="Tarea privada"
+                aria-describedby="private-hint"
                 onClick={() => set("isPrivate", !v.isPrivate)}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 transition-all duration-200 ${
-                  v.isPrivate
-                    ? "bg-slate-900 border-slate-900 text-white shadow-lg shadow-slate-900/20"
-                    : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300"
-                }`}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-line bg-surface hover:bg-surface-muted transition-colors text-left text-content"
               >
-                <div className="flex items-center gap-3">
-                  <span className="text-lg">{v.isPrivate ? "🔒" : "👁️"}</span>
-                  <div className="text-left">
-                    <p className="text-sm font-semibold">{v.isPrivate ? "Tarea privada" : "Tarea pública"}</p>
-                    <p className={`text-xs ${v.isPrivate ? "text-slate-300" : "text-slate-400"}`}>
-                      {v.isPrivate ? `Solo la verás tú (${currentMemberName})` : "Visible para toda la familia"}
-                    </p>
-                  </div>
-                </div>
-                <div className={`w-10 h-6 rounded-full transition-all duration-300 relative ${v.isPrivate ? "bg-indigo-500" : "bg-slate-300"}`}>
-                  <div
-                    className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow-sm transition-all duration-300 ${
-                      v.isPrivate ? "left-5" : "left-1"
-                    }`}
+                <Icon name="lock" className="w-5 h-5" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-base font-semibold">Tarea privada</span>
+                  <span id="private-hint" className="block text-sm text-content-muted">
+                    {v.isPrivate ? `Solo la verás tú (${currentMemberName})` : "Ahora la ve toda la familia"}
+                  </span>
+                </span>
+                <span className={`w-11 h-6 shrink-0 rounded-full relative transition-colors ${v.isPrivate ? "bg-accent" : "bg-slate-500"}`}>
+                  <span
+                    className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${v.isPrivate ? "translate-x-5" : ""}`}
                   />
-                </div>
+                </span>
               </button>
             </div>
           )}
         </>
       )}
 
-      {/* Error */}
-      {shownError && (
-        <div className="col-span-2 p-3 rounded-lg bg-red-50 border border-red-100 text-red-600 text-sm flex items-center gap-2">
-          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          {shownError}
-        </div>
-      )}
-
-      {/* Actions */}
-      <div className="col-span-2 flex gap-3 pt-6 mt-2 border-t border-slate-100">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 rounded-xl border border-slate-200 bg-white text-slate-700 py-3.5 text-sm font-semibold hover:bg-slate-200 active:scale-95 transition-all"
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex-[2] rounded-xl bg-slate-900 text-white py-3.5 text-sm font-semibold shadow-lg shadow-slate-900/20 hover:bg-slate-800 active:scale-95 transition-all disabled:opacity-70 disabled:shadow-none"
-        >
-          {isSubmitting ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              Guardando...
-            </span>
-          ) : (
-            submitLabel
-          )}
-        </button>
       </div>
 
       {renderExtraActions?.(values)}
+
+      {/* Always on screen, with the error next to the button that caused it */}
+      <div className="sticky bottom-0 z-30 mt-auto -mx-4 px-4 pt-3 pb-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xl border-t border-line md:mx-0 md:border md:rounded-t-2xl space-y-3">
+        {shownError && (
+          <p id="form-error" role="alert" className="flex items-center gap-2 text-base font-semibold text-danger-hover">
+            <Icon name="info" className="w-5 h-5" />
+            {shownError}
+          </p>
+        )}
+        <div className="flex gap-3">
+          <Button variant="secondary" onClick={onCancel} className="flex-1">
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={isSubmitting} className="flex-[2]">
+            {isSubmitting ? "Guardando…" : submitLabel}
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
