@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { buildUrl } from "../api/tasksApi";
-import { useTaskStore, type Task } from "../store/useTaskStore";
-import { useModal } from "../context/ModalContext";
+import { useTaskStore } from "../store/useTaskStore";
+import { useToggleTask } from "../hooks/useToggleTask";
 import { useFamilyWallStore } from "../store/useFamilyWallStore";
 import { FamilyWall } from "../components/FamilyWall";
 import { PullToRefresh } from "../components/PullToRefresh";
@@ -13,6 +13,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Button } from "../components/Button";
 import { IconButton } from "../components/IconButton";
 import { addDays, formatDayTitle, toLocalDateStr } from "../utils/date";
+import { byPendingThenTime } from "../utils/tasks";
 import { DonationScreen } from "./DonationScreen";
 
 type FilterAssigneeId = "all" | string;
@@ -21,13 +22,12 @@ const TASK_LIST = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-st
 
 export function HomeScreen() {
   const navigate = useNavigate();
-  const { toast } = useModal();
+  const { toggleTask, completingId } = useToggleTask();
   // Destructure refreshTasks
-  const { tasksToday, tasksTomorrow, familyMembers, toggleTaskCompletion, isLoading, refreshTasks } = useTaskStore();
+  const { tasksToday, tasksTomorrow, familyMembers, isLoading, refreshTasks } = useTaskStore();
   const { refreshNotes } = useFamilyWallStore();
   const [selectedAssigneeId, setSelectedAssigneeId] =
     useState<FilterAssigneeId>("all");
-  const [animatingTaskId, setAnimatingTaskId] = useState<string | null>(null);
   const [showDonation, setShowDonation] = useState(false);
 
   // Check donation status
@@ -72,32 +72,14 @@ export function HomeScreen() {
     return results.every(Boolean);
   };
 
-  // Pending first, then by time (tasks without time go before)
   const todayTasks = useMemo(
     () =>
       tasksToday
         .filter((task) => selectedAssigneeId === "all" || task.assignees.some((a) => a.id === selectedAssigneeId))
-        .sort(
-          (a, b) =>
-            Number(!!a.isCompleted) - Number(!!b.isCompleted) ||
-            (a.timeLabel ?? "").localeCompare(b.timeLabel ?? "")
-        ),
+        .sort(byPendingThenTime),
     [tasksToday, selectedAssigneeId]
   );
   const pendingCount = todayTasks.filter((task) => !task.isCompleted).length;
-
-  const handleToggle = async (task: Task) => {
-    if (!task.isCompleted) {
-      setAnimatingTaskId(task.id);
-      setTimeout(() => setAnimatingTaskId(null), 1000);
-    }
-    try {
-      await toggleTaskCompletion(task.id);
-    } catch {
-      setAnimatingTaskId(null);
-      toast("No se ha podido guardar. Inténtalo de nuevo.");
-    }
-  };
 
   // Navigate with View Transition animation if supported
   const handleTaskClick = (taskId: string) => {
@@ -151,8 +133,8 @@ export function HomeScreen() {
                   key={task.id}
                   task={task}
                   onOpen={() => handleTaskClick(task.id)}
-                  onToggle={() => handleToggle(task)}
-                  isCompleting={animatingTaskId === task.id}
+                  onToggle={() => toggleTask(task)}
+                  isCompleting={completingId === task.id}
                 />
               ))}
             </ul>
