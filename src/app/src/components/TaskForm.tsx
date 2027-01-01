@@ -4,6 +4,7 @@ import { advancedSummary, notificationOptions, type TaskFormValues } from "./tas
 import { nextEndTime } from "../utils/time";
 import { addDays, toLocalDateStr } from "../utils/date";
 import { colorStyle } from "../utils/contrast";
+import { fieldClass } from "./fieldClass";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 
@@ -47,9 +48,6 @@ function quickDates(): { label: string; value: string }[] {
   ];
 }
 
-// text-base: with a smaller size iOS zooms in when the field gets the focus
-const fieldClass =
-  "min-h-11 rounded-xl border border-line-field bg-surface px-3 py-2 text-base text-content disabled:bg-surface-muted disabled:text-content-muted disabled:border-line";
 const inputClass = `w-full min-w-0 ${fieldClass}`;
 const labelClass = "block text-sm font-semibold text-content";
 const chipClass = (active: boolean) =>

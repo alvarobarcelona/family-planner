@@ -1,4 +1,5 @@
 import type { Task } from "../store/useTaskStore";
+import { CheckBox } from "./CheckBox";
 import { Icon } from "./Icon";
 
 interface TaskCardProps {
@@ -23,25 +24,7 @@ export function TaskCard({ task, onOpen, onToggle, isCompleting = false }: TaskC
       />
 
       {onToggle && (
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={done}
-          aria-label={`«${task.title}» hecha`}
-          onClick={onToggle}
-          className="w-12 min-h-12 shrink-0 flex items-start justify-center pt-3.5 rounded-xl"
-        >
-          <span
-            className={`relative w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
-              done ? "bg-success border-success text-white" : "border-line-field bg-surface"
-            }`}
-          >
-            {done && <Icon name="check" className="w-4 h-4" />}
-            {isCompleting && (
-              <span className="absolute -inset-2 rounded-full border-green-400 animate-burst pointer-events-none" />
-            )}
-          </span>
-        </button>
+        <CheckBox checked={done} label={`«${task.title}» hecha`} onToggle={onToggle} isCompleting={isCompleting} />
       )}
 
       <button
