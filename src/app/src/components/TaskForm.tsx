@@ -6,6 +6,7 @@ import { addDays, toLocalDateStr } from "../utils/date";
 import { colorStyle } from "../utils/contrast";
 import { fieldClass } from "./fieldClass";
 import { Button } from "./Button";
+import { ColorPicker } from "./ColorPicker";
 import { Icon } from "./Icon";
 
 const weekdays = [
@@ -546,26 +547,9 @@ export function TaskForm({
           </div>
 
           {/* Color */}
-          <div role="group" aria-label="Color" className="col-span-2 space-y-2">
+          <div className="col-span-2 space-y-2">
             <span className={labelClass}>Color</span>
-            <div className="flex flex-wrap gap-2">
-              {colorOptions.map((c) => (
-                <button
-                  key={c.value || "default"}
-                  type="button"
-                  aria-pressed={v.color === c.value}
-                  onClick={() => set("color", c.value)}
-                  className={`w-11 h-11 rounded-full border-4 border-white flex items-center justify-center ${
-                    v.color === c.value ? "ring-2 ring-slate-800" : "ring-1 ring-line"
-                  }`}
-                  style={colorStyle(c.value || "#e2e8f0")}
-                  title={c.label}
-                  aria-label={c.label}
-                >
-                  {v.color === c.value && <Icon name="check" className="w-5 h-5" />}
-                </button>
-              ))}
-            </div>
+            <ColorPicker options={colorOptions} value={v.color} onChange={(color) => set("color", color)} />
           </div>
 
           {/* Private toggle */}

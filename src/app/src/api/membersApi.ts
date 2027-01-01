@@ -59,7 +59,11 @@ export const deleteMember = async (id: string): Promise<void> => {
     headers: getHeaders(),
   });
   if (!res.ok) {
-    const data = await res.json();
-    throw new Error(data.message || "Failed to delete member");
+    // 400: the database keeps members that created tasks or have push subscriptions
+    throw new Error(
+      res.status === 400
+        ? "No se puede borrar: ha creado tareas o tiene avisos activados."
+        : "No se ha podido borrar. Inténtalo de nuevo."
+    );
   }
 };

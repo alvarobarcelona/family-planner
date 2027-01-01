@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTaskStore } from "../store/useTaskStore";
+import { useOpenTask } from "../hooks/useOpenTask";
 import { useToggleTask } from "../hooks/useToggleTask";
 import { BackToTop } from "../components/BackToTop";
 import { Button } from "../components/Button";
@@ -37,14 +38,7 @@ export function CalendarScreen() {
     return [...groupByDay(visible, today)];
   }, [tasks, selectedAssigneeId, query, today]);
 
-  const handleTaskClick = (taskId: string) => {
-    const target = `/edit/${taskId}`;
-    if ('startViewTransition' in document) {
-      (document as any).startViewTransition(() => navigate(target));
-    } else {
-      navigate(target);
-    }
-  };
+  const openTask = useOpenTask();
 
   return (
     <PullToRefresh onRefresh={refreshTasks} className="space-y-3 min-h-[80vh]">
@@ -116,7 +110,7 @@ export function CalendarScreen() {
               <DayRow
                 date={date}
                 tasks={dayTasks}
-                onOpen={(task) => handleTaskClick(task.id)}
+                onOpen={(task) => openTask(task.id)}
                 onToggle={toggleTask}
                 completingId={completingId}
                 hasNext={index < days.length - 1}

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { buildUrl } from "../api/tasksApi";
 import { useTaskStore } from "../store/useTaskStore";
+import { useOpenTask } from "../hooks/useOpenTask";
 import { useToggleTask } from "../hooks/useToggleTask";
 import { useFamilyWallStore } from "../store/useFamilyWallStore";
 import { FamilyWall } from "../components/FamilyWall";
@@ -81,15 +82,7 @@ export function HomeScreen() {
   );
   const pendingCount = todayTasks.filter((task) => !task.isCompleted).length;
 
-  // Navigate with View Transition animation if supported
-  const handleTaskClick = (taskId: string) => {
-    const target = `/edit/${taskId}`;
-    if ('startViewTransition' in document) {
-      (document as any).startViewTransition(() => navigate(target));
-    } else {
-      navigate(target);
-    }
-  };
+  const openTask = useOpenTask();
 
   return (
     <>
@@ -132,7 +125,7 @@ export function HomeScreen() {
                 <TaskCard
                   key={task.id}
                   task={task}
-                  onOpen={() => handleTaskClick(task.id)}
+                  onOpen={() => openTask(task.id)}
                   onToggle={() => toggleTask(task)}
                   isCompleting={completingId === task.id}
                 />
@@ -155,7 +148,7 @@ export function HomeScreen() {
           ) : (
             <ul className={TASK_LIST}>
               {tasksTomorrow.map((task) => (
-                <TaskCard key={task.id} task={task} onOpen={() => handleTaskClick(task.id)} />
+                <TaskCard key={task.id} task={task} onOpen={() => openTask(task.id)} />
               ))}
             </ul>
           )}

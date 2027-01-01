@@ -1,304 +1,253 @@
-import { useState, useEffect } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTaskStore } from "../store/useTaskStore";
-import { createMember, deleteMember, updateMember, getMembers } from "../api/membersApi";
+import { useTaskStore, type Assignee } from "../store/useTaskStore";
+import { createMember, deleteMember, updateMember } from "../api/membersApi";
+import { logout } from "../api/tasksApi";
 import { useModal } from "../context/ModalContext";
+import { Button } from "../components/Button";
+import { ColorPicker } from "../components/ColorPicker";
+import { EmptyState } from "../components/EmptyState";
+import { fieldClass } from "../components/fieldClass";
+import { Icon } from "../components/Icon";
+import { IconButton } from "../components/IconButton";
 import { PullToRefresh } from "../components/PullToRefresh";
 import { ScreenHeader } from "../components/ScreenHeader";
-import { Button } from "../components/Button";
-import { Icon } from "../components/Icon";
-import { logout } from "../api/tasksApi";
 import { colorStyle } from "../utils/contrast";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 
 const MEMBER_COLORS = [
-    "#f87171", // red
-    "#fb923c", // orange
-    "#facc15", // yellow
-    "#a3e635", // lime
-    "#22c55e", // green
-    "#2dd4bf", // teal
-    "#38bdf8", // sky
-    "#60a5fa", // blue
-    "#818cf8", // indigo
-    "#c084fc", // purple
-    "#f472b6", // pink
-    "#fb7185", // rose
-    "#94a3b8", // slate
+  { value: "#f87171", label: "Rojo" },
+  { value: "#fb923c", label: "Naranja" },
+  { value: "#facc15", label: "Amarillo" },
+  { value: "#a3e635", label: "Lima" },
+  { value: "#22c55e", label: "Verde" },
+  { value: "#2dd4bf", label: "Turquesa" },
+  { value: "#38bdf8", label: "Celeste" },
+  { value: "#60a5fa", label: "Azul" },
+  { value: "#818cf8", label: "Índigo" },
+  { value: "#c084fc", label: "Violeta" },
+  { value: "#f472b6", label: "Rosa" },
+  { value: "#fb7185", label: "Coral" },
+  { value: "#94a3b8", label: "Gris" },
 ];
 
+const CARD = "bg-surface rounded-2xl shadow-card";
+
+interface MemberFormProps {
+  initialName?: string;
+  initialColor?: string;
+  submitLabel: string;
+  /** Resolves to false if it could not be saved */
+  onSubmit: (name: string, color: string) => Promise<boolean>;
+  onCancel: () => void;
+}
+
+function MemberForm({ initialName = "", initialColor = MEMBER_COLORS[0].value, submitLabel, onSubmit, onCancel }: MemberFormProps) {
+  const [name, setName] = useState(initialName);
+  const [color, setColor] = useState(initialColor);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setIsSaving(true);
+    // On success the parent closes the form
+    if (!(await onSubmit(name.trim(), color))) setIsSaving(false);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="p-4 space-y-4">
+      <input
+        type="text"
+        autoFocus
+        aria-label="Nombre"
+        placeholder="Nombre, ej.: Mamá"
+        className={`w-full ${fieldClass}`}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <ColorPicker options={MEMBER_COLORS} value={color} onChange={setColor} />
+      <div className="flex gap-3">
+        <Button variant="secondary" onClick={onCancel} className="flex-1">
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={!name.trim() || isSaving} className="flex-1">
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export function MembersScreen() {
-    const navigate = useNavigate();
-    const { refreshTasks } = useTaskStore(); // We might need to refresh context? Actually better to re-fetch members in local state or push to store
-    // Ideally useTaskStore should hold the members. For now let's modify store later to fetch.
-    // We will manage local list here for CRUD, and then trigger store refresh.
+  const navigate = useNavigate();
+  const { familyMembers, isLoading, refreshTasks } = useTaskStore();
+  const { confirm, toast } = useModal();
+  /** Member being edited, or "new" */
+  const [editing, setEditing] = useState<string | null>(null);
 
-    const [members, setMembers] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const { confirm, alert } = useModal();
-    const [isEditing, setIsEditing] = useState<string | null>(null);
+  const save = async (action: Promise<unknown>) => {
+    try {
+      await action;
+    } catch {
+      toast("No se ha podido guardar. Inténtalo de nuevo.");
+      return false;
+    }
+    await refreshTasks();
+    setEditing(null);
+    return true;
+  };
 
-    // Form State
-    const [name, setName] = useState("");
-    const [color, setColor] = useState(MEMBER_COLORS[0]);
-    const [editName, setEditName] = useState("");
-    const [editColor, setEditColor] = useState("");
+  const handleDelete = async (member: Assignee) => {
+    const ok = await confirm("Sus tareas no se borrarán, pero tendrás que asignarlas a otra persona.", {
+      title: `¿Borrar a ${member.name}?`,
+      confirmText: "Borrar",
+      confirmVariant: "danger",
+    });
+    if (!ok) return;
+    try {
+      await deleteMember(member.id);
+      await refreshTasks();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "No se ha podido borrar. Inténtalo de nuevo.");
+    }
+  };
 
-    const { familyMembers } = useTaskStore();
-    const { permission, isSubscribed, subscribeToPush, unsubscribeFromPush, loading } = usePushNotifications();
-    const [selectedNotificationMembers, setSelectedNotificationMembers] = useState<string[]>([]);
+  return (
+    <PullToRefresh onRefresh={refreshTasks} className="min-h-[80vh]">
+      <div className="max-w-2xl mx-auto space-y-8">
+        <ScreenHeader title="Familia" onBack={() => navigate("/")} />
 
-    // Initialize with all members selected by default or just one, up to preference. Let's start with empty so they choose.
-    // Actually, let's default to "Mama" if available, or just empty.
-    useEffect(() => {
-        if (familyMembers.length > 0 && selectedNotificationMembers.length === 0) {
-            // Optional: Default to selecting the first member? Or wait for user.
-            // Let's not auto-select to force them to choose.
-        }
-    }, [familyMembers]);
+        <section aria-labelledby="members-heading" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="members-heading" className="text-lg font-bold text-content">
+              Miembros
+            </h2>
+            <Button variant="secondary" onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5">
+              <Icon name="plus" className="w-5 h-5" />
+              Añadir
+            </Button>
+          </div>
 
-    const toggleNotificationMember = (id: string) => {
-        setSelectedNotificationMembers(prev =>
-            prev.includes(id)
-                ? prev.filter(m => m !== id)
-                : [...prev, id]
-        );
-    };
-
-    useEffect(() => {
-        loadMembers();
-    }, []);
-
-    const loadMembers = async () => {
-        try {
-            const data = await getMembers();
-            setMembers(data);
-            return true;
-        } catch (err) {
-            console.error(err);
-            return false;
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const handleRefresh = async () => {
-        const results = await Promise.all([loadMembers(), refreshTasks()]);
-        return results.every(Boolean);
-    };
-
-    const handleCreate = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!name.trim()) return;
-
-        try {
-            await createMember(name, color);
-            setName("");
-            setColor(MEMBER_COLORS[0]);
-            loadMembers();
-            refreshTasks();
-            // In a real app we'd update global store too
-        } catch (err) {
-            alert("Error al crear miembro");
-        }
-    };
-
-    const handleDelete = async (id: string, memberName: string) => {
-        const ok = await confirm(`¿Eliminar a ${memberName}? (Sus tareas asignadas podrían quedar huérfanas)`, { confirmText: "Eliminar", confirmVariant: "danger" });
-        if (ok) {
-            try {
-                await deleteMember(id);
-                loadMembers();
-                refreshTasks();
-            } catch (err: any) {
-                alert(err.message || "Error al eliminar");
-            }
-        }
-    };
-
-    const startEdit = (m: any) => {
-        setIsEditing(m.id);
-        setEditName(m.name);
-        setEditColor(m.color);
-    };
-
-    const handleUpdate = async (id: string) => {
-        try {
-            await updateMember(id, editName, editColor);
-            setIsEditing(null);
-            loadMembers();
-            refreshTasks();
-        } catch (err) {
-            alert("Error al actualizar");
-        }
-    };
-
-    return (
-        <PullToRefresh onRefresh={handleRefresh} className="pb-24 min-h-[80vh]">
-            <ScreenHeader title="Familia" onBack={() => navigate("/")} />
-
-            {!isSubscribed && permission !== 'denied' && (
-                <div className="mb-3 bg-indigo-50 border border-indigo-100 rounded-lg p-2">
-                    <div className="flex items-center gap-2 mb-2">
-                        <span className="text-lg">🔔</span>
-                        <p className="text-xs text-indigo-800">
-                            Activa notificaciones para uno o varios miembros:
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 mb-3">
-                        {familyMembers.map((m) => {
-                            const isSelected = selectedNotificationMembers.includes(m.id);
-                            return (
-                                <button
-                                    key={m.id}
-                                    onClick={() => toggleNotificationMember(m.id)}
-                                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors flex items-center gap-1.5 ${isSelected
-                                        ? 'bg-indigo-100 border-indigo-300 text-indigo-700'
-                                        : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-                                        }`}
-                                >
-                                    <span
-                                        className="w-2 h-2 rounded-full"
-                                        style={{ backgroundColor: m.color }}
-                                    />
-                                    {m.name}
-                                    {isSelected && <span>✓</span>}
-                                </button>
-                            )
-                        })}
-                    </div>
-
-                    <div className="flex justify-end">
-                        <button
-                            onClick={() => subscribeToPush(selectedNotificationMembers)}
-                            disabled={loading || selectedNotificationMembers.length === 0}
-                            className="text-xs bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium shadow-sm active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {loading ? 'Activando...' : 'Activar Notificaciones'}
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {isSubscribed && (
-                <div className="mb-3 bg-green-50 border border-green-100 rounded-lg p-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <span className="text-lg">✅</span>
-                        <p className="text-xs text-green-800">
-                            Notificaciones activadas.
-                        </p>
-                    </div>
-                    <button
-                        onClick={() => unsubscribeFromPush()}
-                        disabled={loading}
-                        className="text-xs bg-white border border-green-200 text-green-700 px-3 py-1.5 rounded-full font-medium shadow-sm active:scale-95 transition-transform disabled:opacity-50 hover:bg-green-50"
-                    >
-                        {loading ? 'Desactivando...' : 'Desactivar'}
-                    </button>
-                </div>
-            )}
-
-            {/* Create Form */}
-            <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 mb-6">
-                <h2 className="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wider">Añadir Miembro</h2>
-                <form onSubmit={handleCreate} className="flex flex-col gap-4">
-                    <div className="flex gap-3">
-                        <input
-                            type="text"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="Nombre (ej. Mamá)"
-                            className="min-w-0 flex-1 bg-slate-300 focus:bg-white border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!name.trim()}
-                            className="bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            Añadir
-                        </button>
-                    </div>
-                    {/* Color Picker */}
-                    <div className="flex flex-wrap gap-2">
-                        {MEMBER_COLORS.map(c => (
-                            <button
-                                key={c}
-                                type="button"
-                                onClick={() => setColor(c)}
-                                className={`w-8 h-8 rounded-full border-2 transition-transform ${color === c ? 'border-slate-600 scale-110' : 'border-transparent hover:scale-105'}`}
-                                style={{ backgroundColor: c }}
-                            />
-                        ))}
-                    </div>
-                </form>
+          {editing === "new" && (
+            <div className={CARD}>
+              <MemberForm
+                submitLabel="Añadir"
+                onSubmit={(name, color) => save(createMember(name, color))}
+                onCancel={() => setEditing(null)}
+              />
             </div>
+          )}
 
-            {/* List */}
-            <div className="space-y-3">
-                {isLoading ? (
-                    <div className="text-center py-10 text-slate-400">Cargando...</div>
-                ) : members.length === 0 ? (
-                    <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-2xl border-dashed border-2 border-slate-200">
-                        No hay miembros. ¡Añade uno!
+          {familyMembers.length === 0 ? (
+            isLoading ? (
+              <p className="py-10 text-center text-content-muted">Cargando…</p>
+            ) : (
+              <EmptyState message="Todavía no hay miembros." />
+            )
+          ) : (
+            <ul className={`${CARD} divide-y divide-line`}>
+              {familyMembers.map((m) => (
+                <li key={m.id}>
+                  {editing === m.id ? (
+                    <MemberForm
+                      initialName={m.name}
+                      initialColor={m.color}
+                      submitLabel="Guardar"
+                      onSubmit={(name, color) => save(updateMember(m.id, name, color))}
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2 pl-3 pr-1 py-2 sm:gap-3 sm:pl-4 sm:pr-2">
+                      <span
+                        aria-hidden="true"
+                        className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-bold text-lg"
+                        style={colorStyle(m.color)}
+                      >
+                        {m.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="flex-1 min-w-0 text-base font-semibold text-content break-words">{m.name}</span>
+                      <div className="flex shrink-0">
+                        <IconButton icon="edit" label={`Editar a ${m.name}`} onClick={() => setEditing(m.id)} />
+                        <IconButton icon="trash" label={`Borrar a ${m.name}`} onClick={() => handleDelete(m)} />
+                      </div>
                     </div>
-                ) : (
-                    members.map(m => (
-                        <div key={m.id} className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
-                            {isEditing === m.id ? (
-                                <div className="flex-1 flex flex-col gap-3">
-                                    <div className="flex gap-2">
-                                        <input
-                                            value={editName}
-                                            onChange={(e) => setEditName(e.target.value)}
-                                            className="flex-1 bg-slate-300 focus:bg-white border rounded-lg px-3 py-2"
-                                        />
-                                        <button onClick={() => handleUpdate(m.id)} className="bg-green-500 text-white px-3 py-2 rounded-lg">💾</button>
-                                        <button onClick={() => setIsEditing(null)} className="bg-slate-200 text-slate-600 px-3 py-2 rounded-lg">❌</button>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {MEMBER_COLORS.map(c => (
-                                            <button
-                                                key={c}
-                                                type="button"
-                                                onClick={() => setEditColor(c)}
-                                                className={`w-6 h-6 rounded-full border-2 ${editColor === c ? 'border-slate-600' : 'border-transparent'}`}
-                                                style={{ backgroundColor: c }}
-                                            />
-                                        ))}
-                                    </div>
-                                </div>
-                            ) : (
-                                <>
-                                    <div
-                                        className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg shadow-sm"
-                                        style={colorStyle(m.color)}
-                                    >
-                                        {m.name.charAt(0).toUpperCase()}
-                                    </div>
-                                    <div className="flex-1">
-                                        <h3 className="font-bold text-slate-800">{m.name}</h3>
-                                        {m.id === 'familia' && <span className="text-xs text-slate-400">(Sistema)</span>}
-                                    </div>
-                                    <button onClick={() => startEdit(m)} className="p-2 text-slate-400 hover:text-blue-500">
-                                        ✏️
-                                    </button>
-                                    <button onClick={() => handleDelete(m.id, m.name)} className="p-2 text-slate-400 hover:text-red-500">
-                                        🗑️
-                                    </button>
-                                </>
-                            )}
-                        </div>
-                    ))
-                )}
-            </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-            <div className="mt-8 flex justify-center">
-                <Button variant="secondary" onClick={logout} className="inline-flex items-center gap-2">
-                    <Icon name="logout" className="w-5 h-5" />
-                    Cerrar sesión
-                </Button>
+        <NotificationSettings members={familyMembers} />
+
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={logout} className="inline-flex items-center gap-2">
+            <Icon name="logout" className="w-5 h-5" />
+            Cerrar sesión
+          </Button>
+        </div>
+      </div>
+    </PullToRefresh>
+  );
+}
+
+function NotificationSettings({ members }: { members: Assignee[] }) {
+  const { permission, isSubscribed, subscribeToPush, unsubscribeFromPush, loading } = usePushNotifications();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const toggle = (id: string) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
+
+  return (
+    <section aria-labelledby="notifications-heading" className="space-y-3">
+      <h2 id="notifications-heading" className="text-lg font-bold text-content">
+        Avisos en este dispositivo
+      </h2>
+      <div className={`${CARD} p-4 space-y-4`}>
+        {isSubscribed ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-base font-semibold text-success">
+              <Icon name="check" className="w-5 h-5" />
+              Activados
+            </p>
+            <Button variant="secondary" onClick={() => unsubscribeFromPush()} disabled={loading}>
+              {loading ? "Desactivando…" : "Desactivar"}
+            </Button>
+          </div>
+        ) : permission === "denied" ? (
+          <p className="text-base text-content-muted">
+            Este navegador los tiene bloqueados o no los admite. Revisa sus ajustes; en iPhone, instala antes la app en la
+            pantalla de inicio.
+          </p>
+        ) : (
+          <>
+            <p className="text-base text-content-muted">Elige de quién quieres recibir los recordatorios.</p>
+            <div role="group" aria-label="Recibir avisos de" className="flex flex-wrap gap-2">
+              {members.map((m) => {
+                const isSelected = selectedIds.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => toggle(m.id)}
+                    className={`min-h-11 px-3.5 inline-flex items-center gap-2 rounded-full border text-sm font-semibold transition-colors ${
+                      isSelected ? "bg-slate-800 border-slate-800 text-white" : "bg-surface border-line-field text-content hover:bg-surface-muted"
+                    }`}
+                  >
+                    <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: m.color }} />
+                    {m.name}
+                  </button>
+                );
+              })}
             </div>
-        </PullToRefresh>
-    );
+            <Button onClick={() => subscribeToPush(selectedIds)} disabled={loading || selectedIds.length === 0} className="w-full">
+              {loading ? "Activando…" : "Activar avisos"}
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  );
 }

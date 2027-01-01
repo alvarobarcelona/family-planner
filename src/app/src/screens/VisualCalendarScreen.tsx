@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTaskStore, type Task } from "../store/useTaskStore";
+import { useOpenTask } from "../hooks/useOpenTask";
 import { useToggleTask } from "../hooks/useToggleTask";
 import { BackToTop } from "../components/BackToTop";
 import { Button } from "../components/Button";
@@ -86,13 +87,12 @@ export function VisualCalendarScreen() {
   const month = current.getMonth();
   const monday = startOfWeek(current);
 
-  const { from, to } = visibleRange(view, current, today);
-
-  const tasksByDay = useMemo(() => {
+  const { from, to, tasksByDay } = useMemo(() => {
+    const range = visibleRange(view, parseDateStr(selected), today);
     const visible =
       selectedAssigneeId === "all" ? tasks : tasks.filter((t) => t.assignees.some((a) => a.id === selectedAssigneeId));
-    return groupByDay(visible, from, to);
-  }, [tasks, selectedAssigneeId, from, to]);
+    return { ...range, tasksByDay: groupByDay(visible, range.from, range.to) };
+  }, [tasks, selectedAssigneeId, view, selected, today]);
 
   const move = (step: 1 | -1) => {
     setSlideDirection(step === 1 ? "left" : "right");
@@ -100,11 +100,7 @@ export function VisualCalendarScreen() {
     show({ date: toLocalDateStr(next) });
   };
 
-  const openTask = (task: Task) => {
-    const target = `/edit/${task.id}`;
-    if (document.startViewTransition) document.startViewTransition(() => navigate(target));
-    else navigate(target);
-  };
+  const openTask = useOpenTask();
   const addOn = (date: string) => navigate(`/new?date=${date}`);
 
   // Swipe Logic
@@ -134,7 +130,7 @@ export function VisualCalendarScreen() {
       : view === "week"
         ? formatWeek(monday)
         : capitalizeFirst(current.toLocaleDateString("es-ES", { month: "long", year: "numeric" }));
-  const rowProps = { onOpen: openTask, onToggle: toggleTask, completingId };
+  const rowProps = { onOpen: (task: Task) => openTask(task.id), onToggle: toggleTask, completingId };
   const selectedTasks = tasksByDay.get(selected) ?? [];
   const days = view === "year" ? [] : daysBetween(from, to);
   const yearDays = [...tasksByDay.keys()];
@@ -214,7 +210,7 @@ export function VisualCalendarScreen() {
                       <TaskCard
                         key={task.id}
                         task={task}
-                        onOpen={() => openTask(task)}
+                        onOpen={() => openTask(task.id)}
                         onToggle={() => toggleTask(task)}
                         isCompleting={completingId === task.id}
                       />

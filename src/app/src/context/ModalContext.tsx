@@ -112,7 +112,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                     role="status"
                     aria-live="polite"
                     onClick={() => setToastVisible(false)}
-                    className={`fixed left-1/2 -translate-x-1/2 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] max-w-[90%] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg transition-all duration-300 ${toastVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
+                    className={`fixed left-1/2 -translate-x-1/2 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] w-max max-w-[90%] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-base font-semibold shadow-lg transition-all duration-300 ${toastVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
                 >
                     {toastMessage}
                 </div>

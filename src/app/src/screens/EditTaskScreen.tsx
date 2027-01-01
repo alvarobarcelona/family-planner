@@ -12,6 +12,7 @@ import {
 } from "../components/taskFormValues";
 import { TaskForm } from "../components/TaskForm";
 import { Button } from "../components/Button";
+import { EmptyState } from "../components/EmptyState";
 import { ScreenHeader } from "../components/ScreenHeader";
 
 function taskToFormValues(task: Task, allTasks: Task[]): TaskFormValues {
@@ -81,13 +82,14 @@ export function EditTaskScreen() {
   }, [seriesId]);
 
   if (!initialValues) {
-    if (isLoading) return <div className="p-8 text-center text-slate-500 animate-pulse">Cargando...</div>;
     return (
-      <div className="p-8 text-center text-red-500">
-        <p className="font-semibold">Tarea no encontrada</p>
-        <button onClick={goBack} className="mt-4 text-slate-500 underline text-sm">
-          Volver
-        </button>
+      <div className="max-w-xl mx-auto">
+        <ScreenHeader title="Editar tarea" onBack={goBack} showProfile={false} />
+        {isLoading ? (
+          <p className="py-10 text-center text-content-muted">Cargando…</p>
+        ) : (
+          <EmptyState message="Esta tarea ya no existe." action={<Button onClick={goBack}>Volver</Button>} />
+        )}
       </div>
     );
   }

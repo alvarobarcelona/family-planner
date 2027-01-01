@@ -1,61 +1,60 @@
-import { Component, ErrorInfo, ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Button } from "./Button";
 
 interface Props {
-    children: ReactNode;
+  children: ReactNode;
 }
 
 interface State {
-    hasError: boolean;
-    error: Error | null;
-    errorInfo: ErrorInfo | null;
+  error: Error | null;
+  componentStack: string | null;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-    public state: State = {
-        hasError: false,
-        error: null,
-        errorInfo: null,
-    };
+  public state: State = { error: null, componentStack: null };
 
-    public static getDerivedStateFromError(error: Error): State {
-        return { hasError: true, error, errorInfo: null };
-    }
+  public static getDerivedStateFromError(error: Error): State {
+    return { error, componentStack: null };
+  }
 
-    public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-        console.error("Uncaught error:", error, errorInfo);
-        this.setState({ errorInfo });
-    }
+  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error("Uncaught error:", error, errorInfo);
+    this.setState({ componentStack: errorInfo.componentStack ?? null });
+  }
 
-    public render() {
-        if (this.state.hasError) {
-            return (
-                <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-red-50 text-red-900">
-                    <h1 className="text-2xl font-bold mb-4">Algo ha salido mal</h1>
-                    <p className="mb-2 font-semibold">Error:</p>
-                    <pre className="bg-white p-4 rounded shadow text-xs overflow-auto w-full max-w-md border border-red-200">
-                        {this.state.error?.toString()}
-                    </pre>
-                    {this.state.errorInfo && (
-                        <details className="mt-4 w-full max-w-md">
-                            <summary className="cursor-pointer mb-2 text-sm text-red-700">Ver Stack Trace</summary>
-                            <pre className="bg-white p-2 rounded text-[10px] overflow-auto border border-red-100 h-32">
-                                {this.state.errorInfo.componentStack}
-                            </pre>
-                        </details>
-                    )}
-                    <button
-                        onClick={() => {
-                            localStorage.clear();
-                            window.location.href = "/";
-                        }}
-                        className="mt-6 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors shadow-lg"
-                    >
-                        Borrar datos y Recargar
-                    </button>
-                </div>
-            );
-        }
+  public render() {
+    const { error, componentStack } = this.state;
+    if (!error) return this.props.children;
 
-        return this.props.children;
-    }
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-4">
+        <main className="w-full max-w-sm bg-surface rounded-2xl shadow-float p-6 space-y-4">
+          <h1 className="text-2xl font-bold text-content">Algo ha salido mal</h1>
+          <p className="text-base text-content-muted">
+            Prueba a recargar. Si sigue fallando, cierra la sesión en este dispositivo y vuelve a entrar; tus tareas están
+            guardadas en el servidor.
+          </p>
+          <div className="flex flex-col gap-2">
+            <Button onClick={() => window.location.reload()}>Recargar</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                localStorage.clear();
+                window.location.href = "/";
+              }}
+            >
+              Cerrar sesión y empezar de nuevo
+            </Button>
+          </div>
+          <details className="text-sm text-content-muted">
+            <summary className="min-h-11 flex items-center cursor-pointer font-semibold">Detalles técnicos</summary>
+            <pre className="max-h-48 overflow-auto p-3 rounded-xl bg-surface-muted whitespace-pre-wrap break-words">
+              {error.toString()}
+              {componentStack}
+            </pre>
+          </details>
+        </main>
+      </div>
+    );
+  }
 }

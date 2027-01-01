@@ -34,14 +34,19 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 px-6">
+    <div
+      role={onClose ? "dialog" : undefined}
+      aria-modal={onClose ? true : undefined}
+      aria-labelledby="profile-heading"
+      className="fixed inset-0 z-[60] flex flex-col items-center overflow-y-auto bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 px-6 py-8"
+    >
       {/* Background decorative circles */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl" />
         <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-purple-500/10 blur-3xl" />
       </div>
 
-      <div className="relative w-full max-w-sm text-center space-y-8">
+      <div className="relative my-auto w-full max-w-sm text-center space-y-8">
         {/* Header */}
         <div className="space-y-3">
           <div className="flex justify-center">
@@ -51,8 +56,8 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
               </svg>
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">¿Quién eres?</h1>
-          <p className="text-sm text-slate-400 leading-relaxed">
+          <h1 id="profile-heading" className="text-2xl font-bold text-white tracking-tight">¿Quién eres?</h1>
+          <p className="text-base text-slate-300">
             Selecciona tu perfil para ver tus tareas privadas y personales.
           </p>
         </div>
@@ -67,9 +72,9 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
               </svg>
             </div>
           ) : familyMembers.length === 0 ? (
-            <div className="col-span-2 text-slate-400 py-4 text-sm flex flex-col items-center gap-2">
+            <div className="col-span-2 text-slate-300 py-4 text-base flex flex-col items-center gap-2">
               <p>No se han encontrado perfiles de familia.</p>
-              <p className="text-xs">Pulsa en "Continuar sin seleccionar perfil" y ve a <strong>Familia (el engranaje de la pantalla Hoy)</strong> para crearlos.</p>
+              <p>Continúa sin perfil y abre <strong>Familia</strong>, el engranaje de la pantalla Hoy, para crearlos.</p>
             </div>
           ) : (
             familyMembers.map((member) => {
@@ -107,7 +112,7 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
                   </div>
 
                   {/* Name */}
-                  <span className="text-sm font-semibold text-white/90 text-center leading-tight">
+                  <span className="text-base font-semibold text-white text-center leading-tight break-words max-w-full">
                     {member.name}
                   </span>
                 </button>
@@ -118,7 +123,7 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
 
         {/* Error */}
         {error && (
-          <p className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-xl px-4 py-3">
+          <p role="alert" className="text-base text-red-300 bg-red-400/10 border border-red-400/20 rounded-xl px-4 py-3">
             {error}
           </p>
         )}
@@ -128,9 +133,9 @@ export function ProfileSelectScreen({ onSelected, onClose }: ProfileSelectScreen
           id="profile-select-skip"
           onClick={onClose ?? onSelected}
           disabled={isSelecting !== null}
-          className="min-h-11 px-4 text-sm text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+          className="min-h-11 px-4 text-base font-semibold text-slate-200 hover:text-white transition-colors disabled:opacity-50"
         >
-          {onClose ? "Cerrar" : "Continuar sin seleccionar perfil →"}
+          {onClose ? "Cerrar" : "Continuar sin perfil"}
         </button>
       </div>
     </div>

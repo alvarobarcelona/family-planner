@@ -59,7 +59,11 @@ export async function login(name: string, password: string): Promise<void> {
   });
 
   if (!res.ok) {
-    throw new Error("Login failed");
+    throw new Error(
+      res.status === 400 || res.status === 401
+        ? "El nombre o la contraseña no son correctos."
+        : "El servidor no responde. Inténtalo de nuevo en un minuto.",
+    );
   }
 
   const data = await res.json();
